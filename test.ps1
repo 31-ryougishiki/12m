@@ -14,4 +14,5 @@ try {
 } finally { Pop-Location }
 & node --test (Join-Path $PSScriptRoot 'dsh-bridge-plugin/test/bridge.test.js')
 if ($LASTEXITCODE -ne 0) { throw 'Bridge tests failed' }
+& (Join-Path $PSScriptRoot 'tests/scripts/BuildScript.Tests.ps1') -RunRoot (Join-Path $runDir 'build-script')
 Write-Output ('Test output: ' + $runDir)

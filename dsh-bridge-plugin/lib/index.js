@@ -59,10 +59,18 @@ function normalizeConfig(config) {
   const maxActive = Number(input.maxActive)
   const maxJobs = Number(input.maxJobs)
   const timeout = Number(input.taskTimeoutMs)
-  const permission = PERMISSIONS.has(input.defaultPermission) ? input.defaultPermission : DEFAULTS.defaultPermission
+  const host = typeof input.host === 'string' ? input.host.trim().toLowerCase() : input.host
+  if (host !== undefined && host !== '127.0.0.1' && host !== 'localhost') {
+    throw new Error('bridge host must be IPv4 loopback: 127.0.0.1 or localhost')
+  }
+  if (Object.prototype.hasOwnProperty.call(input, 'defaultPermission') && !PERMISSIONS.has(input.defaultPermission)) {
+    throw new Error('defaultPermission must be read-only, workspace-write, or danger-full-access')
+  }
+  const permission = input.defaultPermission === undefined ? DEFAULTS.defaultPermission : input.defaultPermission
   return {
     enabled: input.enabled !== false && input.enabled !== 'false',
-    host: typeof input.host === 'string' && input.host.trim() !== '' ? input.host.trim() : DEFAULTS.host,
+    // The desktop client connects to IPv4 loopback; do not resolve hostnames or expose a LAN listener.
+    host: DEFAULTS.host,
     port: Number.isInteger(port) && port >= 0 && port <= 65535 ? port : DEFAULTS.port,
     workspace: resolve(typeof input.workspace === 'string' && input.workspace.trim() !== '' ? input.workspace.trim() : DEFAULTS.workspace),
     defaultPermission: permission,
@@ -253,6 +261,12 @@ async function runJob(ctx, logger, job, settings) {
     // Web 0.2.2 scopes file/shell tools to presets; bare agents.create() has no standard tools.
     const presets = ctx.get?.('agentPresets')
     const presetId = presets ? (await presets.resolve(settings.agentPreset)).id : undefined
+    // Preset resolution can finish after cancellation or unload; do not create a session for stale work.
+    if (job.cancelled) {
+      job.status = 'cancelled'
+      job.error = '已取消'
+      return
+    }
     const handle = await ctx.agents.create({
       sessionId,
       meta: { cwd: job.cwd, ...(presetId ? { agentPreset: presetId } : {}) },
@@ -461,6 +475,14 @@ export function apply(ctx, config = {}) {
 
       if (req.method === 'POST' && pathname === '/task') {
         const body = await readJson(req)
+        if (body === null || typeof body !== 'object' || Array.isArray(body)) {
+          sendJson(res, 400, { error: 'task body must be a JSON object' })
+          return
+        }
+        if (Object.prototype.hasOwnProperty.call(body, 'permission') && !PERMISSIONS.has(body.permission)) {
+          sendJson(res, 400, { error: 'permission must be read-only, workspace-write, or danger-full-access' })
+          return
+        }
         const knowledge = knowledgeManifest(body.knowledge)
         const task = typeof body.prompt === 'string' ? body.prompt.trim() : ''
         if (task === '') {
@@ -471,7 +493,7 @@ export function apply(ctx, config = {}) {
           sendJson(res, 400, { error: 'prompt is too long' })
           return
         }
-        const permission = typeof body.permission === 'string' && PERMISSIONS.has(body.permission) ? body.permission : settings.defaultPermission
+        const permission = body.permission === undefined ? settings.defaultPermission : body.permission
         const cwdRaw = typeof body.cwd === 'string' && body.cwd.trim() !== '' ? body.cwd.trim() : settings.workspace
         const cwd = isAbsolute(cwdRaw) ? resolve(cwdRaw) : resolve(settings.workspace, cwdRaw)
         if (!settings.allowAnyCwd && !insideWorkspace(settings.workspace, cwd)) {

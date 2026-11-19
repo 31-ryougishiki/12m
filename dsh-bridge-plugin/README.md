@@ -60,7 +60,7 @@ DSH 的 HMR 会热加载这个新 entry。它不会启动桌宠；桌宠的自�
 }
 ```
 
-`permission` 可为 `read-only` / `workspace-write` / `danger-full-access`，默认由 profile 配置决定。`cwd` 默认使用配置的 workspace；不在 workspace 内会被拒绝，除非配置 `allowAnyCwd: true`。
+请求 body 必须是 JSON 对象；`permission` 可为 `read-only` / `workspace-write` / `danger-full-access`，仅省略该字段时使用 profile 配置。显式传入非法权限（包括 `null` 和空字符串）或非对象 body 返回 HTTP 400，不创建任务、不占用任务名额。`cwd` 默认使用配置的 workspace；不在 workspace 内会被拒绝，除非配置 `allowAnyCwd: true`。
 
 图谱代码问答使用独立的 `DSH_READ` 流程，宿主固定发送 `read-only`，自动等待 DSH 阅读本地源码并返回结论、文件位置和工具次数，再整理成聊天回答。只读任务的桥接提示词不会要求修改、创建文件或输出修改总结；不会沿用一般写入任务的权限选项。
 
@@ -84,7 +84,7 @@ DSH 的 HMR 会热加载这个新 entry。它不会启动桌宠；桌宠的自�
 | 字段 | 默认 | 说明 |
 | --- | --- | --- |
 | `enabled` | `true` | 总开关 |
-| `host` | `127.0.0.1` | 只建议本机回环地址 |
+| `host` | `127.0.0.1` | 仅接受 `127.0.0.1` 或 `localhost`，后者规范化为 `127.0.0.1`；桌宠客户端固定使用 IPv4 回环 |
 | `port` | `0` | 0 表示随机端口 |
 | `workspace` | `process.cwd()` | 任务默认工作区，也是 cwd 白名单根 |
 | `defaultPermission` | `workspace-write` | 未指定权限时的默认值 |
@@ -93,6 +93,8 @@ DSH 的 HMR 会热加载这个新 entry。它不会启动桌宠；桌宠的自�
 | `taskTimeoutMs` | `1800000` | 单任务超时，30 秒—2 小时 |
 | `allowAnyCwd` | `false` | 是否允许 cwd 超出 workspace |
 | `webUrl` | `http://127.0.0.1:3080` | 桌宠「打开 DSH」按钮使用的地址 |
+
+显式配置非法 `host` 或 `defaultPermission` 会在注册监听服务前报错；不静默回退到写权限。不支持监听所有网卡、局域网地址或 IPv6 地址。
 
 ## 安全边界
 

@@ -48,6 +48,24 @@ test('job slots are released once and retained history never evicts active jobs'
   assert.equal(registry.tryAdd({ id: 'd' }), false)
 })
 
+test('bridge rejects non-loopback listeners before registering an effect', () => {
+  let effects = 0
+  const ctx = { effect() { effects++ } }
+  for (const host of ['0.0.0.0', '::', '::1', '192.0.2.1', 'example.com', null, 1]) {
+    assert.throws(() => apply(ctx, { host }), /loopback/)
+  }
+  assert.equal(effects, 0)
+})
+
+test('bridge rejects explicitly invalid default permissions before registering an effect', () => {
+  let effects = 0
+  const ctx = { effect() { effects++ } }
+  for (const defaultPermission of ['read_only', '', null, false, {}, []]) {
+    assert.throws(() => apply(ctx, { defaultPermission }), /defaultPermission/)
+  }
+  assert.equal(effects, 0)
+})
+
 async function until(read) {
   const deadline = Date.now() + 4000
   while (Date.now() < deadline) {
@@ -83,6 +101,89 @@ function partialPost(port, token) {
   })
   return { response, finish: value => req.end(JSON.stringify(value) + '}') }
 }
+
+test('HTTP task validation rejects malformed bodies and explicit invalid permissions without reserving work', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'elyms-input-test-'))
+  const original = process.env.LOCALAPPDATA
+  process.env.LOCALAPPDATA = root
+  let dispose, creations = 0
+  const ctx = {
+    logger: () => ({ info() {}, warn() {} }),
+    agents: { create() { creations++; throw new Error('unexpected task creation') } },
+    commands: {},
+    sessions: {},
+    effect(callback) { dispose = callback() },
+  }
+  try {
+    apply(ctx, { workspace: root, host: 'localhost', defaultPermission: 'workspace-write' })
+    const h = await until(() => {
+      try { return JSON.parse(readFileSync(join(root, 'ElymsDesktopPet', 'dsh-bridge.json'), 'utf8')) } catch { return null }
+    })
+    for (const body of [null, [], 'prompt', 42, true]) {
+      const result = await http(h.port, h.token, '/task', 'POST', body)
+      assert.equal(result.status, 400, JSON.stringify(body))
+    }
+    for (const permission of ['read_only', '', null, false, 1, {}, []]) {
+      const result = await http(h.port, h.token, '/task', 'POST', { prompt: 'inspect', permission })
+      assert.equal(result.status, 400, JSON.stringify(permission))
+    }
+    const health = (await http(h.port, h.token, '/health')).body
+    assert.equal(health.active, 0)
+    assert.equal(health.jobs, 0)
+    assert.equal(creations, 0)
+    assert.equal(h.host, '127.0.0.1')
+  } finally {
+    dispose?.()
+    if (original === undefined) delete process.env.LOCALAPPDATA
+    else process.env.LOCALAPPDATA = original
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('HTTP task permissions preserve all explicit levels and the omitted-field default', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'elyms-permission-test-'))
+  const original = process.env.LOCALAPPDATA
+  process.env.LOCALAPPDATA = root
+  let dispose
+  const permissions = []
+  const ctx = {
+    logger: () => ({ info() {}, warn() {} }),
+    agents: {
+      create() {
+        return { agent: { status: 'running', cancel() {}, followup() {}, whenIdle() { return Promise.resolve() } } }
+      },
+    },
+    commands: { execute(agent, command) { permissions.push(command); return { kind: 'success' } } },
+    sessions: { get() { return { deriveMessages() { return [{ role: 'assistant', content: [{ type: 'text', text: 'verified' }] }] } } } },
+    effect(callback) { dispose = callback() },
+  }
+  try {
+    apply(ctx, { workspace: root, maxActive: 4, defaultPermission: 'read-only' })
+    const h = await until(() => {
+      try { return JSON.parse(readFileSync(join(root, 'ElymsDesktopPet', 'dsh-bridge.json'), 'utf8')) } catch { return null }
+    })
+    const bodies = [
+      { prompt: 'inspect' },
+      { prompt: 'inspect', permission: 'read-only' },
+      { prompt: 'inspect', permission: 'workspace-write' },
+      { prompt: 'inspect', permission: 'danger-full-access' },
+    ]
+    const expected = ['read-only', 'read-only', 'workspace-write', 'danger-full-access']
+    for (const [index, body] of bodies.entries()) {
+      const result = await http(h.port, h.token, '/task', 'POST', body)
+      assert.equal(result.status, 202)
+      const job = (await http(h.port, h.token, `/task/${result.body.jobId}`)).body
+      assert.equal(job.permission, expected[index])
+    }
+    await until(async () => (await http(h.port, h.token, '/health')).body.active === 0)
+    assert.deepEqual(permissions, expected.map(value => '/permission ' + value))
+  } finally {
+    dispose?.()
+    if (original === undefined) delete process.env.LOCALAPPDATA
+    else process.env.LOCALAPPDATA = original
+    rmSync(root, { recursive: true, force: true })
+  }
+})
 
 test('HTTP admission is atomic after body parsing; cancellation during creation cannot send a task', async () => {
   const root = mkdtempSync(join(tmpdir(), 'elyms-bridge-test-'))
@@ -146,6 +247,71 @@ test('HTTP admission is atomic after body parsing; cancellation during creation 
     rmSync(root, { recursive: true, force: true })
   }
 })
+
+for (const cancellation of ['request', 'unload']) {
+  test(`cancellation by ${cancellation} during preset resolution cannot create a session`, async t => {
+    const root = mkdtempSync(join(tmpdir(), 'elyms-preset-cancel-test-'))
+    const original = process.env.LOCALAPPDATA
+    process.env.LOCALAPPDATA = root
+    let dispose, resolvePreset, resolving = false, creations = 0, permissions = 0, followups = 0
+    let terminal
+    const resolution = new Promise(resolve => { resolvePreset = resolve })
+    const finish = JobRegistry.prototype.finish
+    // Once unload closes HTTP, observe the existing release boundary without adding a production API.
+    t.mock.method(JobRegistry.prototype, 'finish', function (id) {
+      finish.call(this, id)
+      const job = this.jobs.get(id)
+      terminal = { status: job.status, error: job.error, endedAt: job.endedAt, seconds: job.seconds, active: this.active }
+    })
+    const presets = { resolve() { resolving = true; return resolution } }
+    const agent = { status: 'running', cancel() {}, followup() { followups++ }, whenIdle() { return Promise.resolve() } }
+    const ctx = {
+      get(name) { return name === 'agentPresets' ? presets : undefined },
+      logger: () => ({ info() {}, warn() {} }),
+      agents: { create() { creations++; return { agent } }, get() { return undefined } },
+      commands: { execute() { permissions++; return { kind: 'success' } } },
+      sessions: { get() { return undefined } },
+      effect(callback) { dispose = callback() },
+    }
+    try {
+      apply(ctx, { workspace: root })
+      const h = await until(() => {
+        try { return JSON.parse(readFileSync(join(root, 'ElymsDesktopPet', 'dsh-bridge.json'), 'utf8')) } catch { return null }
+      })
+      const result = await http(h.port, h.token, '/task', 'POST', { prompt: 'inspect' })
+      assert.equal(result.status, 202)
+      await until(() => resolving)
+      assert.equal((await http(h.port, h.token, '/health')).body.active, 1)
+      if (cancellation === 'request') {
+        assert.equal((await http(h.port, h.token, `/task/${result.body.jobId}/cancel`, 'POST', {})).body.cancelled, true)
+      } else {
+        dispose()
+      }
+      resolvePreset({ id: 'standard' })
+      await until(() => terminal)
+      assert.equal(creations, 0)
+      assert.equal(permissions, 0)
+      assert.equal(followups, 0)
+      assert.equal(terminal.status, 'cancelled')
+      assert.equal(terminal.error, '已取消')
+      assert.equal(terminal.active, 0)
+      assert.ok(Number.isFinite(Date.parse(terminal.endedAt)))
+      assert.ok(Number.isFinite(terminal.seconds) && terminal.seconds >= 0)
+      if (cancellation === 'request') {
+        const job = (await http(h.port, h.token, `/task/${result.body.jobId}`)).body
+        assert.equal(job.status, terminal.status)
+        assert.equal(job.endedAt, terminal.endedAt)
+        assert.equal((await http(h.port, h.token, '/health')).body.active, 0)
+      }
+    } finally {
+      resolvePreset({ id: 'standard' })
+      dispose?.()
+      if (original === undefined) delete process.env.LOCALAPPDATA
+      else process.env.LOCALAPPDATA = original
+      rmSync(root, { recursive: true, force: true })
+    }
+  })
+}
 
 test('web agents mount standard preset before receiving knowledge references', async () => {
   const root = mkdtempSync(join(tmpdir(), 'elyms-preset-test-'))

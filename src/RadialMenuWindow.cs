@@ -21,7 +21,7 @@ namespace ElymsPet {
    new RadialEntry(PanelTab.Focus,"专注","\uE916","留一段专注时间"),
    new RadialEntry(PanelTab.Archive,"存档","\uE8B7","流程 · 访谈 · 云同步"),
    new RadialEntry(PanelTab.Notes,"便签","\uE70B","留住一闪而过的想法"),
-   new RadialEntry(PanelTab.Workbench,"DSH","\uE756","把想法交给工作台"),
+   new RadialEntry(PanelTab.Workbench,"工作台","\uE756","把想法交给工作台"),
    new RadialEntry(PanelTab.Graph,"图谱","\uE8D4","领域知识 · 节点档案"),
    new RadialEntry(PanelTab.Settings,"设置","\uE713","按你的习惯调整"),
    new RadialEntry(PanelTab.Web,"联网","\uE774","搜索资料 · 逛逛 B站")};

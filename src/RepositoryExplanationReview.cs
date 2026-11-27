@@ -48,7 +48,7 @@ namespace ElymsPet {
   }
   public static ChatOutcome Generate(GraphReadingSnapshot reading,ChatTurn[] initial,Func<ChatTurn[],ChatOutcome> author,Func<ChatTurn[],ChatOutcome> reader,RepositoryExplanationLog log,bool enabled=true,Func<bool> cancelled=null,Action<string> progress=null,Func<ChatTurn[],ChatOutcome> codeReviewer=null){
    ChatTurn[] context=null;
-   var draft=reading.Complete(initial,input=>{context=RepositoryExplanationPrompt.Apply(input);return author(context);},enabled,cancelled,progress);
+   var draft=reading.Complete(initial,input=>{context=RepositoryExplanationPrompt.Apply(input);return author(context);},enabled,cancelled,progress,log);
    var result=Review(draft,context,reader,author,log,cancelled,progress);log.CodeReviewStatus="skipped";
    if(codeReviewer!=null&&(log.ReviewStatus=="complete"||log.ReviewStatus=="no_questions")){
     try{CheckCancel(cancelled);log.CodeReviewStatus="loading";log.CodeSourceWarnings=new List<string>();if(progress!=null)progress("第三轮：读取讲解所引用的固定版本代码…");var sources=reading.ExplanationSources(result.Text,context,log.CodeSourceWarnings);return RepositoryExplanationCodeReview.Run(result,sources,codeReviewer,log,cancelled,progress);}

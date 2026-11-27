@@ -97,7 +97,7 @@ namespace ElymsPet {
    State=state; IsPreview=preview;
    var feedback=new PetFeedback(Act,Say,delegate {if(State.Sleeping){State.Sleeping=false;Save();}});
    services=new PetServices(state,new DispatcherWorkScheduler(Dispatcher),feedback,
-    delegate(string message) {return PopupDialog.Show(Panel==null?(Window)this:Panel,message,"DSH 工作台",MessageBoxButton.YesNo,MessageBoxImage.Question)==MessageBoxResult.Yes;},
+    delegate(string message) {return PopupDialog.Show(Panel==null?(Window)this:Panel,message,"任务工作台",MessageBoxButton.YesNo,MessageBoxImage.Question)==MessageBoxResult.Yes;},
     Storage.Folder,preview,new SystemClock());
    Dsh=services.Dsh; Bili=services.Bili; Conversation=services.Conversation;
    Autonomy=services.Autonomy; Archive=services.Archive; Memory=services.Memory;
@@ -274,7 +274,7 @@ namespace ElymsPet {
    m.Items.Add(interaction);
    var explore=MenuTheme.Item("探索与工具","\uE774",null);
    explore.Items.Add(MenuTheme.Item("存档单元","\uE8B7",delegate {OpenPanel(PanelTab.Archive);}));
-   explore.Items.Add(MenuTheme.Item("DSH 工作台","\uE756",delegate {OpenPanel(PanelTab.Workbench);}));
+   explore.Items.Add(MenuTheme.Item("任务工作台","\uE756",delegate {OpenPanel(PanelTab.Workbench);}));
    explore.Items.Add(MenuTheme.Item("联网搜索","\uE721",delegate {OpenPanel(PanelTab.Web);}));
    explore.Items.Add(MenuTheme.Item("B站逛逛","\uE714",delegate {OpenPanel(PanelTab.Bili);}));m.Items.Add(explore);
    var behavior=MenuTheme.Item("桌面陪伴设置","\uE713",null);
@@ -301,7 +301,7 @@ namespace ElymsPet {
    m.Items.Add("浮动输入框",null,delegate {Dispatcher.Invoke(new Action(OpenChatBar));});
    m.Items.Add("和曳尔沐聊聊",null,delegate {Dispatcher.Invoke(new Action(delegate {OpenPanel(PanelTab.Companion);}));});
    m.Items.Add("存档单元",null,delegate {Dispatcher.Invoke(new Action(delegate {OpenPanel(PanelTab.Archive);}));});
-   m.Items.Add("DSH 工作台",null,delegate {Dispatcher.Invoke(new Action(delegate {OpenPanel(PanelTab.Workbench);}));});
+   m.Items.Add("任务工作台",null,delegate {Dispatcher.Invoke(new Action(delegate {OpenPanel(PanelTab.Workbench);}));});
     m.Items.Add("联网搜索",null,delegate {Dispatcher.Invoke(new Action(delegate {OpenPanel(PanelTab.Web);}));});
     m.Items.Add("B站逛逛",null,delegate {Dispatcher.Invoke(new Action(delegate {OpenPanel(PanelTab.Bili);}));});
     m.Items.Add("让她自己安排",null,delegate {Dispatcher.Invoke(new Action(Autonomy.RunNow));});

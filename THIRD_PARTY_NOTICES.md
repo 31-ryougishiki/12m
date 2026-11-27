@@ -110,6 +110,14 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ```
 
+## Mermaid
+
+模块关系图使用 Mermaid 11.4.0 的浏览器构建。脚本随宿主嵌入，打开图页时写入本地目录；同目录附带 MIT 许可。脚本 SHA-256 为 `1bca2e3c09f0e33ccc6e701e9c79d5cfa87d5e929b35d3a4aea4e1ec069dc87b`。[上游版本](https://github.com/mermaid-js/mermaid/releases/tag/mermaid%4011.4.0) · [完整许可](vendor/mermaid/Mermaid-LICENSE.txt)
+
+## Microsoft Edge WebView2
+
+模块图窗口随包分发 Microsoft.Web.WebView2 1.0.4370.26 的 .NET Framework WPF/Core 程序集和 x86、x64、ARM64 加载器。运行时使用系统安装的 Evergreen Runtime。[官方 SDK 包](https://www.nuget.org/packages/Microsoft.Web.WebView2/1.0.4370.26) · [完整许可](vendor/webview2/LICENSE.txt)
+
 ## vLLM and vLLM Ascend source excerpts
 
 RepositoryLearningExample.cs contains short unmodified source excerpts for learning, from vllm-project/vllm (c6573eed5e56fd39b01d610db04616ed9b221851) and vllm-project/vllm-ascend (fa4ce1bcd3ecc449265f380e117b3b17ebdac00c). Copyright contributors to the vLLM project; Copyright (c) 2025 Huawei Technologies Co., Ltd. All Rights Reserved. Licensed under Apache-2.0. Original file URLs are included in each learning node. License: https://www.apache.org/licenses/LICENSE-2.0 .

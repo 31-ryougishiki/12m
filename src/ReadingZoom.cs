@@ -10,6 +10,9 @@ namespace ElymsPet {
   readonly ScaleTransform transform=new ScaleTransform();
   readonly Action<double> changed;
   public double Factor {get{return transform.ScaleX;}}
+  // A nested diagram can reserve Ctrl+wheel before the window's preview handler scales the page.
+  public static readonly DependencyProperty LocalControlWheelProperty=DependencyProperty.RegisterAttached(
+   "LocalControlWheel",typeof(bool),typeof(ReadingZoom),new FrameworkPropertyMetadata(false,FrameworkPropertyMetadataOptions.Inherits));
   public static double Normalize(double value){return double.IsNaN(value)||double.IsInfinity(value)||value<=0?1:Math.Max(.8,Math.Min(2,value));}
   public ReadingZoom(Window window,FrameworkElement content,double initial,Action<double> onChanged){
    page=content;changed=onChanged;Content=page;page.LayoutTransform=transform;
@@ -26,8 +29,12 @@ namespace ElymsPet {
    page.Height=Math.Max(480,Math.Max(0,ActualHeight-SystemParameters.HorizontalScrollBarHeight)/Factor);
   }
   public void SetFactor(double value){value=Math.Round(Normalize(value),2);if(Math.Abs(value-Factor)<.001)return;transform.ScaleX=transform.ScaleY=value;ResizePage();if(changed!=null)changed(value);}
-  public bool HandleWheel(int delta,ModifierKeys modifiers){if((modifiers&ModifierKeys.Control)==0||delta==0)return false;SetFactor(Factor+(delta>0?.1:-.1));return true;}
-  void OnWheel(object sender,MouseWheelEventArgs e){if(HandleWheel(e.Delta,Keyboard.Modifiers))e.Handled=true;}
+  public bool HandleWheel(int delta,ModifierKeys modifiers){return HandleWheel(delta,modifiers,null);}
+  public bool HandleWheel(int delta,ModifierKeys modifiers,DependencyObject target){
+   if((modifiers&ModifierKeys.Control)==0||delta==0||(target!=null&&(bool)target.GetValue(LocalControlWheelProperty)))return false;
+   SetFactor(Factor+(delta>0?.1:-.1));return true;
+  }
+  void OnWheel(object sender,MouseWheelEventArgs e){if(HandleWheel(e.Delta,Keyboard.Modifiers,e.OriginalSource as DependencyObject))e.Handled=true;}
   void OnKey(object sender,KeyEventArgs e){if((Keyboard.Modifiers&ModifierKeys.Control)!=0&&(e.Key==Key.D0||e.Key==Key.NumPad0)){SetFactor(1);e.Handled=true;}}
  }
 }

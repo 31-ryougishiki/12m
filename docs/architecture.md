@@ -43,6 +43,12 @@ ControlWindow → CompanionStatusViewModel
 
 设置入口保存 API Key 时使用当前 Windows 用户的 DPAPI，内存中的 `ApiKey` 仍供请求使用，磁盘通过 `ProtectedApiKey` 存储。读取旧明文设置时自动迁移，同时加密旧备份；迁移到另一台电脑或 Windows 账号后需重新填写密钥。独立的 `api-key.txt` 和环境变量继续按既有优先级支持，由用户管理。
 
+## 开机自动启动
+
+`StartupRegistration` 管理当前用户 `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` 中唯一的 `ElymsDesktopPet` 值，命令为带引号的 EXE 绝对路径加 `--startup`；使用 [Windows Run 启动项](https://learn.microsoft.com/en-us/windows/win32/setupapi/run-and-runonce-registry-keys)，并校验完整命令不超过 260 字符。默认不登记；只在用户切换开关或更新路径时写入，普通启动、预览和刷新界面均不写入。不在 `PetState` 重复保存布尔值，以实际启动项为准；系统“启动应用”的禁用策略仍由 Windows 管理。
+
+`StartupSettingsPanel` 负责设置交互，写入后复核，失败重新读取实际状态，路径不匹配时提供显式更新入口。`--startup` 启动不弹控制台；若已有实例则直接退出，不发送唤回事件。注册存储通过 `IStartupRegistrationStore` 注入，离线测试和预览不访问真实注册表。功能回归位于 `tests/unit/StartupRegistrationTests.cs`。
+
 ## DSH 桥接
 
 `job-registry.js` 负责同步准入、活跃任务名额与历史淘汰。HTTP 读完并验证 body 后才调用 `tryAdd`，检查与预留之间没有 await。任务完成或失败释放名额；插件停止后拒绝迟到的请求。创建 agent 或设置权限之后再检查取消，避免已经取消的任务继续发送 prompt。

@@ -1,0 +1,24 @@
+%% 人工核对 src/PetServices.cs 中的六项服务创建。
+%% 边上的行号同时作为 Render.ps1 的源码核对锚点。
+flowchart LR
+  accTitle: PetServices 服务创建图
+  accDescr: PetServices 构造函数创建六项业务服务，选择节点可阅读对应源码。
+  PetServices["PetServices<br/>组装与释放"]
+  MemoryService["MemoryService<br/>Memory"]
+  ArchiveService["ArchiveService<br/>Archive"]
+  DshWorkbench["DshWorkbench<br/>Dsh"]
+  BiliService["BiliService<br/>Bili"]
+  ChatService["ChatService<br/>Conversation"]
+  AutonomyService["AutonomyService<br/>Autonomy"]
+
+  PetServices -->|"创建 · L23-L24"| MemoryService
+  PetServices -->|"创建 · L25-L26"| ArchiveService
+  PetServices -->|"创建 · L28"| DshWorkbench
+  PetServices -->|"创建 · L29"| BiliService
+  PetServices -->|"创建 · L30-L32"| ChatService
+  PetServices -->|"创建 · L34-L36"| AutonomyService
+
+  classDef root fill:#16323c,color:#fff,stroke:#16323c
+  classDef service fill:#eef8f4,color:#173d35,stroke:#4d9d85
+  class PetServices root
+  class MemoryService,ArchiveService,DshWorkbench,BiliService,ChatService,AutonomyService service

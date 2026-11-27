@@ -4,13 +4,14 @@ using System.Runtime.Serialization;
 namespace ElymsPet {
  [DataContract] public sealed class RepositoryExplanationCall {
   [DataMember] public string Stage,Effort,FinishReason,Error;
+  [DataMember(EmitDefaultValue=false)] public string Backend,Model,SessionId;
   [DataMember] public int Attempt,TokenBudget,PromptTokens,CompletionTokens,ReasoningTokens,Characters;
   [DataMember] public bool Ok,Truncated,ResponseClipped;
   [DataMember] public double Seconds;
  }
  public static class RepositoryExplanationCompletion {
-  public const string Revision="reader-low-retry-v2";
-  static string Stage(ChatTurn[] turns,bool reader){
+  public const string Revision="codex-author-v1";
+  internal static string Stage(ChatTurn[] turns,bool reader){
    foreach(var t in turns)if(t.Role=="system"){
     if(t.Content==RepositoryExplanationCodeReview.Rules)return "code.reader";
     if(t.Content.Contains(RepositoryExplanationReview.ObjectReaderRules))return "objects.reader";
@@ -28,7 +29,7 @@ namespace ElymsPet {
     var specialized=api as IRepositoryExplanationApi;
     result=specialized!=null?specialized.CompleteExplanation(key,url,model,input.ToArray(),reader,budget):api.Complete(key,url,model,true,input.ToArray(),180,budget,0.1);
     if(log.Calls==null)log.Calls=new List<RepositoryExplanationCall>();
-    log.Calls.Add(new RepositoryExplanationCall{Stage=stage,Attempt=attempt,TokenBudget=budget,Effort=specialized!=null?(reader?"low":"high"):"provider-default",Ok=result!=null&&result.Ok,Truncated=result!=null&&result.Truncated,ResponseClipped=result!=null&&result.ResponseClipped,FinishReason=result==null?"":result.FinishReason,PromptTokens=result==null?0:result.PromptTokens,CompletionTokens=result==null?0:result.CompletionTokens,ReasoningTokens=result==null?0:result.ReasoningTokens,Characters=result==null?0:result.ResponseChars>0?result.ResponseChars:(result.Text??"").Length,Seconds=result==null?0:result.Seconds,Error=result==null?"没有响应":result.Error});
+    log.Calls.Add(new RepositoryExplanationCall{Stage=stage,Backend="DeepSeek",Model=result!=null&&!string.IsNullOrWhiteSpace(result.Model)?result.Model:model,Attempt=attempt,TokenBudget=budget,Effort=specialized!=null?(reader?"low":"high"):"provider-default",Ok=result!=null&&result.Ok,Truncated=result!=null&&result.Truncated,ResponseClipped=result!=null&&result.ResponseClipped,FinishReason=result==null?"":result.FinishReason,PromptTokens=result==null?0:result.PromptTokens,CompletionTokens=result==null?0:result.CompletionTokens,ReasoningTokens=result==null?0:result.ReasoningTokens,Characters=result==null?0:result.ResponseChars>0?result.ResponseChars:(result.Text??"").Length,Seconds=result==null?0:result.Seconds,Error=result==null?"没有响应":result.Error});
     if(result!=null){seconds+=result.Seconds;tokens+=result.CompletionTokens;}
     if(NetworkCancellation.IsCancellationRequested||(cancelled!=null&&cancelled()))throw new OperationCanceledException("讲解已取消。");
     if(result==null||(!result.Truncated&&!result.ResponseClipped&&result.FinishReason!="length")||attempt==2)break;

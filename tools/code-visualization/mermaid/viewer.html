@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PetServices 服务创建图 · Mermaid</title>
+  <link rel="stylesheet" href="viewer.css">
+</head>
+<body>
+  <header>
+    <h1>PetServices 服务创建图</h1>
+    <p>人工维护的 Mermaid · 六项服务 · 选择节点查看源码</p>
+  </header>
+  <main>
+    <section class="diagram-panel" aria-label="六项服务创建关系">
+      <div id="diagram" aria-busy="true"></div>
+      <p id="status" role="status">正在生成图…</p>
+      <nav id="services" aria-label="选择服务"></nav>
+    </section>
+    <section class="source-panel" aria-label="源码依据">
+      <h2 id="selection">MemoryService</h2>
+      <p id="source-location"></p>
+      <div id="source" tabindex="0" aria-label="PetServices.cs 源码快照"></div>
+      <p class="note">行号锚点在生成时核对。新增或移除服务时需要更新图。</p>
+      <details><summary>源码快照 SHA-256</summary><code id="hash"></code></details>
+    </section>
+  </main>
+  <script id="data" type="application/json">@@DATA@@</script>
+  <script src="mermaid.min.js"></script>
+  <script src="viewer.js"></script>
+</body>
+</html>

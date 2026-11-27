@@ -155,7 +155,7 @@ namespace ElymsPet {
    AddTab(tabs,PanelTab.Companion,"陪伴",home);
    AddTab(tabs,PanelTab.Archive,"存档单元",new StackPanel());
    AddTab(tabs,PanelTab.Graph,"知识图谱",new StackPanel());
-   AddTab(tabs,PanelTab.Workbench,"DSH 工作台",new StackPanel());
+   AddTab(tabs,PanelTab.Workbench,"任务工作台",new StackPanel());
    webPanel=new WebPanel(pet);AddTab(tabs,PanelTab.Web,"联网",webPanel.Root);
    AddTab(tabs,PanelTab.Bili,"B站",new StackPanel());
    AddTab(tabs,PanelTab.Cloud,"云同步",new StackPanel());
@@ -214,22 +214,39 @@ namespace ElymsPet {
    aiHint=Text("密钥只保存在本机设置文件；聊天内容和联网查询会发送到 DeepSeek API。联网使用 Search / Fetch，每次成功请求按 DeepSeek 账单计费。",11,"#447969");ai.Children.Add(aiHint);
    contextStatus=Text(pet.Conversation.ContextLabel,11,"#795F69");ai.Children.Add(contextStatus);
    var dshSettings=new StackPanel();
-   dshSettings.Children.Add(Text("DSH 委托",18,"#4F3B43"));
-   dshSettings.Children.Add(Text("把实际写代码、改文件、运行命令的任务交给 DSH agent；DSH 在后台会话里完成，桌宠负责转交和汇报。",12,"#78616A"));
-   dshSettings.Children.Add(Check("启用 DSH 委托",pet.State.DshEnabled,delegate(bool v){pet.State.DshEnabled=v;pet.Save();}));
-   dshSettings.Children.Add(Check("DSH 任务自动执行（跳过逐次确认，谨慎）",pet.State.DshAutoRun,delegate(bool v){pet.State.DshAutoRun=v;pet.Save();}));
+   dshSettings.Children.Add(Text("任务执行后端",18,"#4F3B43"));
+   var backendChoice=new ComboBox{MinHeight=30,ItemsSource=new[]{"DSH","Codex · "+CodexTask.Model},SelectedIndex=pet.State.UseCodex?1:0};
+   dshSettings.Children.Add(backendChoice);
+   var workspaceButton=Button("选择 Codex 工作目录",delegate {
+    using(var dialog=new System.Windows.Forms.FolderBrowserDialog()){
+     if(dialog.ShowDialog()!=System.Windows.Forms.DialogResult.OK)return;
+     pet.State.CodexWorkspace=dialog.SelectedPath;pet.Save();pet.Dsh.BackendChanged();
+    }
+   },false);
+   workspaceButton.Visibility=pet.State.UseCodex?Visibility.Visible:Visibility.Collapsed;
+   dshSettings.Children.Add(workspaceButton);
+   backendChoice.SelectionChanged+=delegate{
+    pet.State.UseCodex=backendChoice.SelectedIndex==1;
+    workspaceButton.Visibility=pet.State.UseCodex?Visibility.Visible:Visibility.Collapsed;
+    pet.Save();pet.Dsh.BackendChanged();
+   };
+   dshSettings.Children.Add(Text("新任务使用所选后端，包括聊天委托、图谱源码阅读与自主实验。Codex 使用本机 CLI 登录。",12,"#78616A"));
+   dshSettings.Children.Add(Check("启用 工作台委托",pet.State.DshEnabled,delegate(bool v){pet.State.DshEnabled=v;pet.Save();}));
+   dshSettings.Children.Add(Check("任务自动执行（跳过逐次确认，谨慎）",pet.State.DshAutoRun,delegate(bool v){pet.State.DshAutoRun=v;pet.Save();}));
    dshSettings.Children.Add(Check("允许完整访问（可执行命令与写入，谨慎）",pet.State.DshFullAccess,delegate(bool v){pet.State.DshFullAccess=v;pet.Save();}));
-   dshSettings.Children.Add(Row(Button("打开 DSH 工作台",delegate {SelectTab(PanelTab.Workbench);},true),Button("打开 DSH 页面",delegate {pet.Dsh.OpenWeb();},false)));
-   dshSettings.Children.Add(Text("DSH 桥接由 dsh-elyms-bridge 插件提供；提交时未运行会自动启动。写操作会先在桌面确认；完整访问只建议在信任 DSH agent 时打开。",11,"#795F69"));
+   dshSettings.Children.Add(Row(Button("打开任务工作台",delegate {SelectTab(PanelTab.Workbench);},true),Button("打开所选后端",delegate {pet.Dsh.OpenWeb();},false)));
+   dshSettings.Children.Add(Text("DSH 使用本机桥接插件。Codex 默认在应用目录中执行，源码版默认使用仓库根目录。",11,"#795F69"));
    var auto=new StackPanel();
    auto.Children.Add(Text("自主时间",18,"#4F3B43"));
-   auto.Children.Add(Text("大约每 30 分钟，她会自己决定做一件小事：找你聊天、去 B站逛逛、写一段自己的笔记，或在显式允许时让 DSH 做一个小实验。睡眠和专注时会跳过。",12,"#78616A"));
+   auto.Children.Add(Text("大约每 30 分钟，她会自己决定做一件小事：找你聊天、去 B站逛逛、写一段自己的笔记，或在显式允许时让工作台做一个小实验。睡眠和专注时会跳过。",12,"#78616A"));
    auto.Children.Add(Check("允许她每约 30 分钟自己安排一段活动",pet.State.AutoLife,delegate(bool v){pet.State.AutoLife=v;pet.Save();if(autonomyStatus!=null)autonomyStatus.Text=pet.Autonomy.Status;}));
-   auto.Children.Add(Check("允许自主开发小实验（还需打开 DSH 自动执行；只写 autonomy/）",pet.State.AutoLifeDsh,delegate(bool v){pet.State.AutoLifeDsh=v;pet.Save();}));
+   auto.Children.Add(Check("允许自主开发小实验（还需打开工作台自动执行；只写 autonomy/）",pet.State.AutoLifeDsh,delegate(bool v){pet.State.AutoLifeDsh=v;pet.Save();}));
    auto.Children.Add(Row(Button("现在让她自己安排",delegate {pet.Autonomy.RunNow();},true),Button("清空聊天上下文",delegate {ClearChat();},false)));
    autonomyStatus=Text(pet.Autonomy.Status,11,"#447969");auto.Children.Add(autonomyStatus);
    auto.Children.Add(Text("聊天上下文上限 1,000,000 tokens，历史保存在 chat-history.json。达到上限时才从最旧的对话开始丢弃；自主活动也会写入同一段上下文。",11,"#795F69"));
-   AddTab(tabs,PanelTab.Settings,"设置",Stack(new Expander{Header="AI 连接设置",Content=Card(ai)},new Expander{Header="自主陪伴",Content=Card(auto)},new Expander{Header="DSH 连接与权限",Content=PluginAccess.Enabled(pet.State,"dsh")?Card(dshSettings):PluginPanel.Missing(pet,"dsh",SelectTab).Root},new Expander{Header="桌宠偏好",Content=Card(settings)}));
+   var startupSettings=new StartupSettingsPanel(pet.IsPreview?null:StartupRegistration.ForCurrentUser(),pet.IsPreview);
+   Activated+=delegate {startupSettings.RefreshState();};
+   AddTab(tabs,PanelTab.Settings,"设置",Stack(new Expander{Header="开机启动",IsExpanded=true,Content=Card(startupSettings)},new Expander{Header="AI 连接设置",Content=Card(ai)},new Expander{Header="自主陪伴",Content=Card(auto)},new Expander{Header="工作台连接与权限",Content=PluginAccess.Enabled(pet.State,"dsh")?Card(dshSettings):PluginPanel.Missing(pet,"dsh",SelectTab).Root},new Expander{Header="桌宠偏好",Content=Card(settings)}));
    AddTab(tabs,PanelTab.Character,"档案",Card(Stack(Text("曳尔沐 ≠ Y",22,"#78669B"),Text("本桌宠呈现曳尔沐：E.T.D 六队副队长，擅长通讯、回应和电子世界中的往来。",14,"#59434B"),Text("身份辨析\n借用形象不代表共享身份。档案专门提醒：使用小 Y 的样子，不能推导出 Y 是她的童年。这里的对白不会把 Y 的生平、与 Exe 的往事写成曳尔沐的亲历。",13,"#78616A"),Text("外观依据\n当前银白长发、粉蓝渐变瞳、蝴蝶发夹、蓝色颈后蝴蝶结与白蓝副官制服。桌宠为 Q 版同人绘制。",13,"#78616A"),Text("资料范围\n已核查官方版本公告、角色演示与社区档案转录，资料整理日期：2026-11-09。详细来源、技能概览和不确定项见随附资料。",12,"#795F69"),Row(Button("角色档案来源",delegate {Process.Start("https://www.ntestation.com/曳尔沐");},true),Button("你提供的参考视频",delegate {Process.Start("https://www.bilibili.com/video/BV11y4v6VEn5/");},false)),Text("AI 对话与联网说明\n在线对话由 DeepSeek V4.1 Flash 生成，输入的文字会发送到 DeepSeek API；联网搜索使用 DeepSeek Search / Fetch，搜索词、网址和网页正文会经过 DeepSeek。密钥保存在本机设置文件；聊天记录和记忆都保存在本机数据文件夹，可以随时查看和删除。\n同人作品 v"+AppVersion.Value+" · 图片由 imagegen 生成；日常对白为原创，不是游戏原声。聊天固定开启思考模式；上下文上限 1M tokens；B站评论发送前需确认；自主活动约每 30 分钟一次。",11,"#795F69"))));
     AddTab(tabs,PanelTab.Memory,"记忆",(memoryPanel=new MemoryPanel(pet)).Root);
    tabs.SelectedIndex=0;RefreshNavigation();

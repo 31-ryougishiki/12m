@@ -15,9 +15,10 @@ namespace ElymsPet {
   public bool HasView;
   LocalRepositorySettings repositories;
   DshSourceResearch research;
+  IDshSourceClient sourceClient;
   string sourceContext;
   public static GraphReadingSnapshot Create(string slotId,DomainGraph graph,GraphReadingView view,string question,IDshSourceClient sourceClient=null,Action wait=null){
-   var result=new GraphReadingSnapshot{SlotId=slotId,HasView=view!=null&&view.Mode!="reference",repositories=LocalRepository.Load()};
+   var result=new GraphReadingSnapshot{sourceClient=sourceClient,SlotId=slotId,HasView=view!=null&&view.Mode!="reference",repositories=LocalRepository.Load()};
    if(graph==null){result.Text="没有当前图谱。";return result;}
    graph=DomainKnowledge.Clone(graph);result.TopicId=graph.Id;result.Revision=GraphEditing.Revision(graph);
    var sourceUrls=new List<string>();foreach(var n in graph.Nodes)sourceUrls.AddRange(RepositoryLearning.CodeLocations(n));
@@ -46,7 +47,7 @@ namespace ElymsPet {
    int count=0;foreach(var n in graph.Nodes){if(text.Length>75000)break;count++;text.Append(n.Id).Append(" / ").Append(n.Title).Append(" / ").Append(n.Tier).Append("：").Append(ChatText.Clip(n.Summary,focus.Count==0?450:180)).Append("\n");}
    if(count<graph.Nodes.Count)text.Append("索引已截断，不能声称覆盖全部节点。\n");
    text.Append("图谱关联（并非已验证的函数调用）：\n");int edges=0;foreach(var e in graph.Edges){bool near=focus.Exists(n=>n.Id==e.From||n.Id==e.To);if((focus.Count==0||near)&&edges++<80)text.Append(e.From).Append(" → ").Append(e.To).Append(" / ").Append(e.Label).Append(" / ").Append(ChatText.Clip(e.Evidence,200)).Append("\n");}
-   text.Append("\n只引用实际读取的源码；代码问答需要通过 DSH 阅读本地仓库并核实，不能把图谱片段当作本轮已读源码。当前视口用于定位，不能由卡片位置推断真实执行顺序。");result.Text=text.ToString();
+   text.Append("\n只引用实际读取的源码；代码问答需要通过工作台阅读本地仓库并核实，不能把图谱片段当作本轮已读源码。当前视口用于定位，不能由卡片位置推断真实执行顺序。");result.Text=text.ToString();
    var orderedUrls=new List<string>(result.CodeUrls);orderedUrls.AddRange(sourceUrls);result.research=new DshSourceResearch(result.repositories,orderedUrls,graph.Title+" / NodeId="+result.NodeId+" / ModuleId="+result.ModuleId,sourceClient,wait);return result;
   }
   static bool Mentions(string question,DomainNode node){
@@ -66,10 +67,13 @@ namespace ElymsPet {
    return RepositoryExplanationCodeReview.Sources(text,CodeUrls,evidence.ToString(),repositories??LocalRepository.Load(),warnings);
   }
   public ChatOutcome Complete(ChatTurn[] turns,Func<ChatTurn[],ChatOutcome> complete,bool dshEnabled=true,Func<bool> cancelled=null,Action<string> progress=null){
-   return research!=null&&research.Available?research.Complete(turns,complete,dshEnabled,cancelled,progress):complete(turns);
+   return Complete(turns,complete,dshEnabled,cancelled,progress,null);
+  }
+  internal ChatOutcome Complete(ChatTurn[] turns,Func<ChatTurn[],ChatOutcome> complete,bool dshEnabled,Func<bool> cancelled,Action<string> progress,RepositoryExplanationLog log){
+   return research!=null&&research.Available?research.Complete(turns,complete,dshEnabled,cancelled,progress,log):complete(turns);
   }
   public ChatOutcome CompleteEdit(ChatTurn[] turns,Func<ChatTurn[],ChatOutcome> complete,bool dshEnabled=true,Func<bool> cancelled=null,Action<string> progress=null){
-   var reader=research??new DshSourceResearch(repositories??new LocalRepositorySettings(),CodeUrls,TopicId+" / "+NodeId);
+   var reader=research??new DshSourceResearch(repositories??new LocalRepositorySettings(),CodeUrls,TopicId+" / "+NodeId,sourceClient);
    return reader.CompleteEdit(turns,complete,dshEnabled,cancelled,progress);
   }
  }
@@ -80,7 +84,7 @@ namespace ElymsPet {
    var view=ReadingView==null?null:ReadingView();if(view!=null&&view.SlotId!=slot.Id)view=null;
    var graphs=DomainKnowledge.List(slot);var graph=graphs.Find(g=>g.Id==(view==null?CurrentDomainId:view.TopicId));
    if(graph==null&&view!=null)view=null;graph=graph??graphs.Find(g=>g.Id==CurrentDomainId)??(graphs.Count>0?graphs[0]:null);
-   return GraphReadingSnapshot.Create(slot.Id,graph,view,question);
+   return GraphReadingSnapshot.Create(slot.Id,graph,view,question,new TaskBackend(state));
   }
  }
 }

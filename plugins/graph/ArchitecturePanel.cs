@@ -140,6 +140,12 @@ namespace ElymsPet {
    var body=Text(summary,13,"#52617F");body.MaxHeight=38;body.TextTrimming=TextTrimming.CharacterEllipsis;body.Margin=new Thickness(0);box.Children.Add(body);
    var pick=Button("",select);pick.Content=box;pick.Padding=new Thickness(0);pick.Margin=new Thickness(0);pick.BorderThickness=new Thickness(0);pick.Background=Brushes.Transparent;pick.HorizontalContentAlignment=HorizontalAlignment.Stretch;pick.VerticalContentAlignment=VerticalAlignment.Stretch;pick.ToolTip=title+"\n"+summary;grid.Children.Add(pick);
    if(expand!=null){var open=EditAction("展开模块 →",expand);open.Margin=new Thickness(12,0,0,0);open.Padding=new Thickness(0,2,8,5);open.FontSize=12;open.HorizontalAlignment=HorizontalAlignment.Left;Grid.SetRow(open,1);grid.Children.Add(open);}
+   var drawingModule=architecture.Modules.Find(m=>ModuleKey(m.Id)==id);
+   if(drawingModule!=null){
+    var diagram=EditAction("查看关系图",delegate{OpenModuleDrawing(drawingModule,LearningOwner);});
+    diagram.FontSize=12;diagram.Padding=new Thickness(6,2,6,5);diagram.Margin=new Thickness(0,0,10,0);
+    diagram.HorizontalAlignment=HorizontalAlignment.Right;Grid.SetRow(diagram,1);grid.Children.Add(diagram);
+   }
    var stripe=new Border{Background=accent,IsHitTestVisible=false};Grid.SetRow(stripe,2);grid.Children.Add(stripe);
    var border=new Border{Width=280,Height=142,Background=Theme.Brush(active?"#E3ECFF":"#FFFFFF"),BorderBrush=active?accent:Theme.Brush("#8996B5"),BorderThickness=new Thickness(active?2:1),Child=grid,Opacity=opacity,Tag=id};Canvas.SetLeft(border,position.X);Canvas.SetTop(border,position.Y);canvas.Children.Add(border);
   }
@@ -148,7 +154,12 @@ namespace ElymsPet {
   }
   bool PopulateArchitecture(){
    if(architecture==null)return false;
+   var selectedDrawingModule=SelectedModule();
+   if(selectedDrawingModule!=null&&SingleModuleNode(selectedDrawingModule)!=null)
+    inspector.Children.Add(EditAction("曳尔沐 · 模块关系图",delegate{OpenModuleDrawing(selectedDrawingModule,LearningOwner);}));
    var m=SelectedModule();if(m==null||SingleModuleNode(m)!=null)return false;manualEdit.IsEnabled=false;inspector.Children.Clear();inspector.Children.Add(Text(m.Repository+"  /  "+RepositoryArchitecture.PathLabel(architecture,m.Id),12,"#247A7B"));inspector.Children.Add(Text(m.Title,24,"#28324A"));inspector.Children.Add(Text(m.Summary,15,"#33405B"));inspector.Children.Add(Link("展开模块 · "+RepositoryArchitecture.Children(architecture,m.Id).Count+" 个子模块 / "+RepositoryArchitecture.Members(architecture,m.Id).Count+" 个源码节点 →",delegate{OpenArchitectureModule(m.Id);}));
+   inspector.Children.Add(EditAction("查看层级关系图",delegate{OpenDiagram(graph,m.Id,null);}));
+   inspector.Children.Add(EditAction("曳尔沐 · 模块关系图",delegate{OpenModuleDrawing(m,LearningOwner);}));
    inspector.Children.Add(Link("请曳尔沐新增节点",delegate{RequestAiGraphEdit(null,m);}));
    inspector.Children.Add(Link("请曳尔沐创建 / 调整子模块",delegate{RequestAiGraphEdit(null,m);}));
    var links=new StackPanel();int count=0;foreach(var e in graph.Edges){var members=RepositoryArchitecture.Members(architecture,m.Id);bool from=members.Contains(e.From),to=members.Contains(e.To);if(from==to)continue;string id=from?e.To:e.From;var n=graph.Nodes.Find(delegate(DomainNode x){return x.Id==id;});if(n==null)continue;links.Children.Add(Link((from?"→ ":"← ")+e.Label+" · "+n.Title,delegate{SelectNode(id);},e.Evidence));count++;}

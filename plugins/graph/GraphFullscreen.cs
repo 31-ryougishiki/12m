@@ -55,9 +55,14 @@ namespace ElymsPet {
   public static Rect ClampDetails(Point at,Size card,Size area){double w=Math.Min(card.Width,Math.Max(1,area.Width-24)),h=Math.Min(card.Height,Math.Max(1,area.Height-24));return new Rect(Math.Max(12,Math.Min(at.X,area.Width-12-w)),Math.Max(12,Math.Min(at.Y,area.Height-12-h)),w,h);}
   public bool IsFullscreen {get{return fullscreenWindow!=null;}}
   Window LearningOwner {get{return fullscreenWindow??Window.GetWindow(Root);}}
-  public void EnterFullscreen(){
+  public void EnterFullscreen(){EnterFullscreen(false);}
+  void EnterFullscreen(bool diagramOnly){
    if(disposed||IsFullscreen)return;
    var owner=Window.GetWindow(Root);if(owner==null)return;
+   var previousScale=scale.ScaleX;
+   var previousPan=new Vector(architecturePan.X,architecturePan.Y);
+   var previousScroll=new Point(viewport.HorizontalOffset,viewport.VerticalOffset);
+   string previousModule=architectureModule;
    var window=new Window{Owner=owner,Title="曳尔沐 · 全屏学习",WindowStyle=WindowStyle.None,ResizeMode=ResizeMode.NoResize,Background=Theme.Brush("#F2F4FA"),ShowInTaskbar=false,UseLayoutRounding=true};
    var bounds=System.Windows.Forms.Screen.FromHandle(new WindowInteropHelper(owner).Handle).Bounds;var source=PresentationSource.FromVisual(owner);var matrix=source==null?Matrix.Identity:source.CompositionTarget.TransformFromDevice;var origin=matrix.Transform(new Point(bounds.Left,bounds.Top));var size=matrix.Transform(new Vector(bounds.Width,bounds.Height));window.Left=origin.X;window.Top=origin.Y;window.Width=size.X;window.Height=size.Y;
    fullscreenWindow=window;detailsGrip.Visibility=Visibility.Visible;manualDetailsPosition=null;manualDetailsSize=null;detailsBody.MaxHeight=double.PositiveInfinity;AttachDetailsResize();fullDetailsVisible=Selected()!=null||SelectedModule()!=null;
@@ -66,11 +71,31 @@ namespace ElymsPet {
    fullscreenStage=new Grid{ClipToBounds=true,Margin=new Thickness(14,0,14,0),Background=canvas.Background};Grid.SetRow(fullscreenStage,1);layout.Children.Add(fullscreenStage);
    graphFrame.Children.Remove(viewport);body.Children.Remove(detailFrame);viewport.Height=double.NaN;fullscreenStage.Children.Add(viewport);
    fullscreenOverlay=new Canvas();Grid.SetRowSpan(fullscreenOverlay,3);Panel.SetZIndex(fullscreenOverlay,10);layout.Children.Add(fullscreenOverlay);detailFrame.Margin=new Thickness(0);detailFrame.BorderBrush=Theme.Brush("#5368B2");detailFrame.BorderThickness=new Thickness(2);fullscreenOverlay.Children.Add(detailFrame);dismissDetails.Visibility=Visibility.Visible;
-   var footer=new StackPanel{Margin=new Thickness(14,8,14,0)};footer.Children.Add(Text("点击节点查看说明 · 点击图谱空白收起 · 拖动说明框边框缩放 · 拖动空白平移 · 滚轮缩放图谱 · Ctrl + 滚轮调整字号 · 拖选文字 Ctrl+C · 右键复制全文 · 对话同步当前图谱",12,"#687794"));var message=Text("",12,"#247A7B");message.SetBinding(TextBlock.TextProperty,new Binding("Text"){Source=status});footer.Children.Add(message);Grid.SetRow(footer,2);layout.Children.Add(footer);
+   var footer=new StackPanel{Margin=new Thickness(14,8,14,8)};
+   if(diagramOnly){
+    fullscreenHeader.Visibility=Visibility.Collapsed;
+    fullDetailsVisible=false;
+    footer.Children.Add(Ui.Row(EditAction("复位",FitOverview),EditAction("退出全屏 · Esc",ExitFullscreen),Text(OverviewHint,12,"#687794")));
+   }else{
+    var hint=Text("",12,"#687794");hint.SetBinding(TextBlock.TextProperty,new Binding("Text"){Source=graphGestureHint});footer.Children.Add(hint);
+    var message=Text("",12,"#687794");message.SetBinding(TextBlock.TextProperty,new Binding("Text"){Source=status});footer.Children.Add(message);
+   }
+   Grid.SetRow(footer,2);layout.Children.Add(footer);
    var control=owner as ControlWindow;window.Content=new ReadingZoom(window,layout,control==null?1:control.ReadingView.Factor,delegate(double value){if(control!=null)control.ReadingView.SetFactor(value);RequestFullscreenPosition();});
    window.PreviewKeyDown+=FullscreenKey;window.PreviewMouseDown+=FullscreenOutsideClick;window.Closed+=FullscreenClosed;viewport.ScrollChanged+=FullscreenScroll;fullscreenStage.SizeChanged+=FullscreenSize;
-   GraphCopyText.Enable(window);
-   window.Show();window.UpdateLayout();CenterSelected();RequestFullscreenPosition();
+   if(diagramOnly)window.Closed+=delegate{
+    if(disposed||!IsArchitectureOverview)return;
+    scale.ScaleX=scale.ScaleY=previousScale;
+    bool same=previousModule==architectureModule;
+    architecturePan.X=same?previousPan.X:0;architecturePan.Y=same?previousPan.Y:0;
+    viewport.UpdateLayout();
+    viewport.ScrollToHorizontalOffset(same?previousScroll.X:0);
+    viewport.ScrollToVerticalOffset(same?previousScroll.Y:0);
+   };
+   GraphCopyText.Enable(window,OverviewPointerSource);
+   window.Show();window.UpdateLayout();
+   if(diagramOnly)FitOverview();else CenterSelected();
+   RequestFullscreenPosition();
   }
   void FullscreenKey(object sender,KeyEventArgs e){if(e.Key==Key.Escape||e.Key==Key.F11){ExitFullscreen();e.Handled=true;}}
   static bool Within(DependencyObject source,DependencyObject ancestor){

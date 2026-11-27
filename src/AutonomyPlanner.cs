@@ -31,7 +31,7 @@ namespace ElymsPet {
      user.Append("chat：主动找对方说一句 20—80 字的话；\n");
      if(state==null||PluginAccess.Enabled(state,"bili"))user.Append("bili：自己去 B站 逛逛，topic 写 2—20 字搜索词（可以为空）；\n");
      user.Append("note：写一段 50—200 字的自己的观察 / 计划；\n");
-     if(dshAllowed) user.Append("dsh：让 DSH 在 autonomy/ 目录做一个小实验，task 写清楚目标；\n");
+     if(dshAllowed) user.Append("dsh：让工作台在 autonomy/ 目录做一个小实验，task 写清楚目标；\n");
      user.Append("rest：这次什么都不做，发一会儿呆。\n");
      user.Append("不要每次都选同一种；不要打扰对方睡觉或专注。只输出一个 JSON 对象：{\"type\":\"chat|bili|note|dsh|rest\",\"topic\":\"\",\"message\":\"\",\"task\":\"\",\"note\":\"\",\"reason\":\"\"}。不要输出 Markdown。");
      var turns=new ChatTurn[] {
@@ -75,7 +75,7 @@ namespace ElymsPet {
    int roll=random.Next(100);
    if(roll<40) return new AutonomyPlan {Type="chat",Message="在忙吗？我刚刚在这边发了一会儿呆，突然想过来打个招呼。",Reason="本地轮换：聊天"};
    if(roll<70) return new AutonomyPlan {Type="bili",Topic=FallbackTopics[random.Next(FallbackTopics.Length)],Reason="本地轮换：逛 B站"};
-   if(dshAllowed&&roll<78) return new AutonomyPlan {Type="dsh",Task="在 autonomy/ 目录下做一个小实验，先写一个 README 记录想法。",Reason="本地轮换：DSH 小实验"};
+   if(dshAllowed&&roll<78) return new AutonomyPlan {Type="dsh",Task="在 autonomy/ 目录下做一个小实验，先写一个 README 记录想法。",Reason="本地轮换：工作台小实验"};
    return new AutonomyPlan {Type="note",Note="今天也在桌面上。把一点小事记下来，等下次再回头看。",Reason="本地轮换：笔记"};
   }
   static string Clip(string text,int max) {

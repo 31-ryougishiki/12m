@@ -56,7 +56,7 @@ Invoke-BuildCheck (Join-Path $repoRoot 'build.ps1') $relativeOutput $successOutp
 $fixture = Join-Path $testRoot '失败 构建夹具'
 New-Item -ItemType Directory -Path $fixture -Force | Out-Null
 Copy-Item -LiteralPath (Join-Path $repoRoot 'build.ps1') -Destination $fixture
-foreach ($relative in @('src/app.manifest', 'assets/pet.ico', 'assets/sprites.png', 'assets/persona/elyms.txt', 'vendor/qrcoder/QRCoder.dll', 'vendor/msagl/Microsoft.Msagl.dll')) {
+foreach ($relative in @('src/app.manifest', 'assets/pet.ico', 'assets/sprites.png', 'assets/mermaid/viewport.js', 'assets/persona/elyms.txt', 'vendor/qrcoder/QRCoder.dll', 'vendor/msagl/Microsoft.Msagl.dll','vendor/mermaid/mermaid-11.4.0.min.js','vendor/mermaid/Mermaid-LICENSE.txt')) {
     $target = Join-Path $fixture $relative
     New-Item -ItemType Directory -Path (Split-Path -Parent $target) -Force | Out-Null
     Copy-Item -LiteralPath (Join-Path $repoRoot $relative) -Destination $target

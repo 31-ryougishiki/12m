@@ -22,7 +22,7 @@ namespace ElymsPet {
    var target=slot;var outcome=new GraphEditOutcome{SlotId=target.Id,TopicId=graph.Id};
    Action<string> fail=delegate(string message){outcome.Message=message;done(outcome);};
    if(!PluginAccess.Enabled(state,"graph")||busy||!HasApi()){fail("请启用图谱、连接 AI，并等待当前任务完成。");return;}
-   var snapshot=GraphReadingSnapshot.Create(target.Id,graph,new GraphReadingView{Mode="reference",NodeId=node.Id},"");string id=node.Id,originalSummary=node.Summary;
+   var snapshot=GraphReadingSnapshot.Create(target.Id,graph,new GraphReadingView{Mode="reference",NodeId=node.Id},"",new TaskBackend(state));string id=node.Id,originalSummary=node.Summary;
    var key=ApiKey.Resolve(state);string url=state.ApiBase,model=state.ApiModel;busy=true;status="曳尔沐正在重写说明，并检查术语和数据去向…";Raise();
    work.Run(delegate{
     try{

@@ -13,7 +13,13 @@ namespace ElymsPet {
    if(!value)throw new Exception(name);
    checks++;Console.WriteLine("PASS " + name);
   }
-  [STAThread] static int Main() {
+  [STAThread] static int Main(string[] args) {
+   if(string.Equals(Path.GetFileName(System.Reflection.Assembly.GetExecutingAssembly().Location),"codex.exe",StringComparison.OrdinalIgnoreCase)){
+    return TaskBackendTests.FakeCli(args);
+   }
+   return RunSuite();
+  }
+  static int RunSuite() {
    string root=Path.Combine(Path.GetTempPath(),"ElymsRegression-"+Guid.NewGuid().ToString("N"));
    string originalFolder=Storage.Folder;
    Directory.CreateDirectory(root);
@@ -28,11 +34,14 @@ namespace ElymsPet {
     ArchiveCloudFlowTests.Run(root);
     ArchiveKnowledgeTests.Run(root);
     ArchiveLearningTests.Run(root);
+    ModuleDrawingTests.Run(root);
     KnowledgeGraphTests.Run(root);DomainGraphTests.Run(root);RepositoryLearningTests.Run();RepositoryArchitectureTests.Run();GraphAiCreationTests.Run(root);GraphReadingTests.Run(root);ModuleHierarchyTests.Run(root);ReadableExplanationTests.Run(root);FlowReaderReviewTests.Run(root);NodeReadingGuideTests.Run(root);LocalRepositoryTests.Run(root);
     ArchiveResearchTests.Run(root);
     SourceResearchTests.Run(root);
     DshSourceResearchTests.Run(root);
     DshStartupTests.Run();
+    TaskBackendTests.Run(root);
+    StartupRegistrationTests.Run(root);
     ChatControlsTests.Run(root);
     MessageTextTests.Run(root);
     DshGraphEditingTests.Run(root);

@@ -149,9 +149,9 @@ namespace ElymsPet {
     string task=(plan.Task??"").Trim();
     if(task.Length==0) {Complete("dsh","没有想好要做什么，这次先不动手");return;}
     string prompt="这是曳尔沐的自主时间小实验。只允许在 autonomy/ 目录下创建或修改文件；不要修改 src/、dist/、README、插件或其它现有文件；不要安装系统软件；不要操作桌面 GUI；不要读取或输出 API Key。任务："+task+" 完成后用几句话说明做了什么、文件在哪里。";
-    activity="在 DSH 里做一个小实验…";Raise();
+    activity="在工作台做一个小实验…";Raise();
     waitingDsh=true;
-    if(!dsh.Start(prompt,"workspace-write","曳尔沐的自主小实验")&&waitingDsh)Complete("dsh","DSH 没有接上，这次没有动手");
+    if(!dsh.Start(prompt,"workspace-write","曳尔沐的自主小实验")&&waitingDsh)Complete("dsh","工作台没有接上，这次没有动手");
    } else {
     Complete("rest","这次什么也没做，发了一会儿呆");
    }
@@ -174,10 +174,10 @@ namespace ElymsPet {
    waitingDsh=false;running=false;
    if(job!=null&&job.Status=="done") {
     conversation.AddAutonomyNotice("自主时间的小实验完成了 · "+(string.IsNullOrEmpty(job.Title)?"DSH 任务":job.Title));
-    Complete("dsh","完成了一个 DSH 小实验");
+    Complete("dsh","完成了一个 工作台小实验");
    } else {
     conversation.AddAutonomyNotice("自主时间的小实验没有完成"+(job==null?"":"："+job.Error));
-    Complete("dsh","DSH 小实验没有完成");
+    Complete("dsh","工作台小实验没有完成");
    }
   }
   void Complete(string type,string summary) {

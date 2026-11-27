@@ -23,6 +23,7 @@ namespace ElymsPet {
  }
  /// <summary>桌宠工作台里的一个 DSH 任务；状态与桥接插件的 jobView 对应。</summary>
  public sealed class DshJob {
+  internal DshJob Snapshot() {return (DshJob)MemberwiseClone();}
   public string Id = "";
   public string Title = "";
   public string Status = "idle";
@@ -93,6 +94,7 @@ namespace ElymsPet {
   }
   public static string PromptContext(PetState state) {
    if(state==null||!state.DshEnabled) return "DSH 委托已在设置里关闭。";
+   if(state.UseCodex)return "工作台执行后端为本机 Codex，模型 "+CodexTask.Model+"。使用原委托标记，等待工作台返回实际结果。";
    string error;var handshake=ReadHandshake(out error);
    if(handshake==null) return "DSH 工作台尚未连接；提交任务时宿主会自动启动本机 DSH 并等待桥接就绪。不能提前声称任务已执行。";
    return "检测到 DSH 工作台入口，工作区："+handshake.workspace+"。提交时会检查连接，不能仅凭入口断言任务已经执行。";
@@ -185,6 +187,7 @@ namespace ElymsPet {
    response="";status=0;error="";
    try {
     var request=(HttpWebRequest)WebRequest.Create(url);
+    request.Proxy=null; // 桥接固定使用 IPv4 回环地址。
     NetworkCancellation.Track(request);
     request.Method=method;request.Timeout=timeoutMs;request.ReadWriteTimeout=timeoutMs;request.KeepAlive=false;
     request.Accept="application/json";

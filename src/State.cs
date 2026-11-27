@@ -36,6 +36,8 @@ namespace ElymsPet {
   [DataMember] public bool ChatBarAutoHide = false;
   [DataMember] public string RadialPages = RadialMenuLayout.DefaultPages;
    [DataMember] public bool DomainGraphEntryAdded;
+  [DataMember(EmitDefaultValue=false)] public bool UseCodex;
+  [DataMember(EmitDefaultValue=false)] public string CodexWorkspace;
   [DataMember] public bool DshEnabled = true;
   [DataMember] public bool DshAutoRun = false;
   [DataMember] public bool DshFullAccess = false;

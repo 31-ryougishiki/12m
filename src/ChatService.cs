@@ -272,7 +272,7 @@ namespace ElymsPet {
     Add(new ChatLine(ChatSpeaker.Notice,"联网搜索在设置里关闭了，这次先不查网页。",""));
    }
    busy=false;
-   if(reply.Length==0)reply=remembered>0?"嗯，这件事我记下了。":(dshTask.Length>0?"好，我把这件事放到 DSH 工作台，等你确认。":(web.Present?"联网搜索关闭了，这次没有查到网页资料。":outcome.Text));
+   if(reply.Length==0)reply=remembered>0?"嗯，这件事我记下了。":(dshTask.Length>0?"好，我把这件事放到 任务工作台，等你确认。":(web.Present?"联网搜索关闭了，这次没有查到网页资料。":outcome.Text));
    session.Remember(user,reply);
    string meta="DeepSeek · "+outcome.Seconds.ToString("0.0")+"s · "+outcome.CompletionTokens+" tokens";
    Add(new ChatLine(ChatSpeaker.Elyms,reply,meta));
@@ -381,41 +381,41 @@ namespace ElymsPet {
   void HandleDshProposal(string task) {
    task=(task??"").Trim();
    if(task.Length==0)return;
-   if(!state.DshEnabled) {Add(new ChatLine(ChatSpeaker.Notice,"DSH 委托在设置里关闭了，这次先不实际动手。",""));return;}
+   if(!state.DshEnabled) {Add(new ChatLine(ChatSpeaker.Notice,"工作台委托在设置里关闭了，这次先不实际动手。",""));return;}
    string permission=state.DshFullAccess?"danger-full-access":"workspace-write";
    bool run=state.DshAutoRun;
    if(!run) {
-    string warning=permission=="danger-full-access"?"DSH 会获得完整访问权限，可以执行命令、修改工作区。":"DSH 会在工作区里读写文件。";
-    string message="曳尔沐想把这件事交给 DSH 工作台：\n\n"+DshTask.Clip(task,600)+"\n\n"+warning+"\n现在执行吗？";
+    string warning=permission=="danger-full-access"?"所选后端会获得完整访问权限，可以执行命令、修改工作区。":"所选后端会在工作区里读写文件。";
+    string message="曳尔沐想把这件事交给 "+dsh.BackendName+"：\n\n"+DshTask.Clip(task,600)+"\n\n"+warning+"\n现在执行吗？";
     run=confirmDsh(message);
    }
-   if(!run) {Add(new ChatLine(ChatSpeaker.Notice,"好，先不做。想执行时可以在「DSH 工作台」里手动提交。",""));return;}
+   if(!run) {Add(new ChatLine(ChatSpeaker.Notice,"好，先不做。想执行时可以在「任务工作台」里手动提交。",""));return;}
    string title="曳尔沐 · "+DshTask.Clip(task.Replace("\r"," ").Replace("\n"," "),28);
    if(dsh.Start(task,permission,title)) {
-    Add(new ChatLine(ChatSpeaker.Notice,"已交给 DSH 工作台（"+(permission=="danger-full-access"?"完整访问":"工作区可写")+"），完成后我把结果带回来。",""));
-    LastHint="DSH 任务已提交，等待结果…";LastMeta=LastHint;Raise();
-    feedback.Say("正在把这件事交给 DSH…",8);
+    Add(new ChatLine(ChatSpeaker.Notice,"已交给任务工作台（"+(permission=="danger-full-access"?"完整访问":"工作区可写")+"），完成后我把结果带回来。",""));
+    LastHint="工作台任务已提交，等待结果…";LastMeta=LastHint;Raise();
+    feedback.Say("正在把这件事交给工作台…",8);
    } else {
-    Add(new ChatLine(ChatSpeaker.Notice,"没能交给 DSH："+(dsh.Current==null?"DSH 没有运行":dsh.Current.Error),""));
+    Add(new ChatLine(ChatSpeaker.Notice,"没能交给工作台："+(dsh.Current==null?"工作台未就绪":dsh.Current.Error),""));
    }
   }
   void OnDshFinished(DshJob job) {
    if(job==null)return;
    if(job.Status=="done") {
     string text=(job.Text??"").Trim();
-    if(text.Length==0)text=string.IsNullOrEmpty(job.Note)?"DSH 结束了，但没有返回文字总结。":job.Note;
-    string meta="DSH · "+job.Seconds.ToString("0.0")+"s · 工具 "+job.Tools+" 次";
-    Add(new ChatLine(ChatSpeaker.Notice,"DSH 任务完成 · "+job.Seconds.ToString("0.0")+"s · 工具 "+job.Tools+" 次",""));
+    if(text.Length==0)text=string.IsNullOrEmpty(job.Note)?"工作台已结束，但没有返回文字总结。":job.Note;
+    string meta="工作台 · "+job.Seconds.ToString("0.0")+"s · 工具 "+job.Tools+" 次";
+    Add(new ChatLine(ChatSpeaker.Notice,"工作台任务完成 · "+job.Seconds.ToString("0.0")+"s · 工具 "+job.Tools+" 次",""));
     Add(new ChatLine(ChatSpeaker.Elyms,DshTask.Clip(text,1200),meta));
-    session.Remember("（DSH 任务）"+job.Task,"（DSH 结果）"+DshTask.Clip(text,1500));
+    session.Remember("（工作台任务）"+job.Task,"（工作台结果）"+DshTask.Clip(text,1500));
     feedback.Act(6,DshTask.Clip(text,120),ChatText.SecondsFor(text));
     LastHint=meta;LastMeta=meta;
    } else if(job.Status=="cancelled") {
-    Add(new ChatLine(ChatSpeaker.Notice,"DSH 任务已取消。",""));
-    LastHint="DSH 任务已取消";LastMeta=LastHint;
+    Add(new ChatLine(ChatSpeaker.Notice,"工作台任务已取消。",""));
+    LastHint="工作台任务已取消";LastMeta=LastHint;
    } else {
-    Add(new ChatLine(ChatSpeaker.Notice,"DSH 任务没有完成："+(string.IsNullOrEmpty(job.Error)?"未知错误":job.Error),""));
-    LastHint="DSH 任务没有完成";LastMeta=LastHint;
+    Add(new ChatLine(ChatSpeaker.Notice,"工作台任务没有完成："+(string.IsNullOrEmpty(job.Error)?"未知错误":job.Error),""));
+    LastHint="工作台任务没有完成";LastMeta=LastHint;
    }
    Raise();
   }
@@ -427,8 +427,8 @@ namespace ElymsPet {
   }
   void ReportSourceProgress(string message){ReportSourceProgressFor(replyGeneration,message);}
   void ReportSourceProgressFor(int ticket,string message){sourceScheduler.Post(delegate{if(work.IsDisposed||!busy||ticket!=replyGeneration)return;
-   if(!sourceReadingAnnounced){sourceReadingAnnounced=true;feedback.Act(6,"我在思考，正让 DSH 查阅本地源码…",20);}
-   else if(message.StartsWith("DSH 已完成",StringComparison.Ordinal)&&!LastHint.StartsWith("DSH 已完成",StringComparison.Ordinal))feedback.Act(6,"代码查到了，我来整理回答…",12);
+   if(!sourceReadingAnnounced){sourceReadingAnnounced=true;feedback.Act(6,"我在思考，正让 "+(message.StartsWith("Codex",StringComparison.Ordinal)?"Codex":"DSH")+" 查阅本地源码…",20);}
+   else if(message.Contains("已完成源码阅读")&&!LastHint.Contains("已完成源码阅读"))feedback.Act(6,"代码查到了，我来整理回答…",12);
    LastHint=message;LastMeta=message;Raise();});}
   ChatTurn[] BuildTurns(string user,string recalled,string evidence) {
    var turns=session.Build(new ConversationRequest(state,user,retrieveProfile==null?profileDigest():retrieveProfile(user),dsh.PromptContext(),WebApi.PromptContext(state),recalled,evidence,clock.Now));

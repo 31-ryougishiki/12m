@@ -20,6 +20,7 @@ namespace ElymsPet {
    var codeEntry=locations.Count>0?SourceLink(locations[0],"↗ 跳转代码 "+new Uri(locations[0]).Fragment):Link("＋ 设置代码位置",delegate{EditLearning(node);});codeEntry.Margin=new Thickness(0,0,20,0);quick.Children.Add(codeEntry);
    var localNotice=Text("",13,"#687794");localNotice.Visibility=Visibility.Collapsed;
    if(locations.Count>0){var local=Link("本地打开",delegate{OpenLocalCode(locations[0],localNotice);});local.Margin=new Thickness(0,0,16,0);quick.Children.Insert(0,local);}
+   quick.Children.Add(EditAction("查看原理图",delegate{OpenDiagram(graph,"",node);}));
    quick.Children.Add(Link("学习设置",delegate{EditLearning(node);}));inspector.Children.Add(quick);inspector.Children.Add(localNotice);
    var overview=new StackPanel();DetailSection(overview,"节点介绍",node.Summary);if(!ReadingGuidePanel(overview,node))ApproachPanel(overview,node.Approach);
    var relations=new StackPanel();int count=0;foreach(var edge in graph.Edges)if(edge.From==node.Id||edge.To==node.Id){var e=edge;string id=e.From==node.Id?e.To:e.From;var other=graph.Nodes.Find(delegate(DomainNode n){return n.Id==id;});if(other==null)continue;relations.Children.Add(Link((e.From==node.Id?e.Label+" → ":"← "+e.Label+" · ")+other.Title,delegate{SelectNode(id);CenterSelected();},e.Evidence));count++;}

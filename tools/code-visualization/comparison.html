@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PetServices · 代码可视化对比</title>
+<style>
+  :root { color-scheme: light dark; --ink:#172a38; --muted:#465c6b; --paper:#f6f8f7; --panel:#fff; --line:#ced9d6; --accent:#066657; --wash:#e5f4ef; }
+  @media (prefers-color-scheme: dark) {
+    :root { --ink:#e3eef0; --muted:#b1c2c8; --paper:#132029; --panel:#192a32; --line:#42575e; --accent:#8ae3c7; --wash:#263e40; }
+  }
+  * { box-sizing:border-box }
+  body { margin:0; color:var(--ink); background:var(--paper); font:16px/1.65 "Segoe UI","Microsoft YaHei",sans-serif }
+  main { max-width:1120px; margin:auto; padding:38px clamp(14px,4vw,48px) 60px }
+  h1,h2,h3,p { margin:0 }
+  h1 { font-size:clamp(26px,4vw,40px); letter-spacing:-.03em }
+  h2 { font-size:23px; margin-top:30px }
+  h3 { font-size:19px }
+  p { color:var(--muted) }
+  a { color:var(--accent); text-underline-offset:3px }
+  code,pre { font-family:Consolas,"Courier New",monospace }
+  details { background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:15px 18px; margin-top:8px }
+  summary { cursor:pointer; font-weight:600; overflow-wrap:anywhere }
+  .facts { display:grid; grid-template-columns:6.2em 1fr; gap:5px 14px; margin:12px 0 0 }
+  dt { color:var(--muted) }
+  dd { margin:0; overflow-wrap:anywhere }
+  .evidence { margin:10px 0; padding:8px 12px; background:var(--wash); overflow-wrap:anywhere; white-space:pre-wrap }
+  .source { padding:14px 0; border:1px solid var(--line); border-radius:8px; background:var(--panel); overflow:auto; font-size:14px }
+  .source span { display:block; min-width:max-content; padding-right:10px }
+  .source span:target { background:var(--wash); box-shadow:inset 3px 0 var(--accent) }
+  .source a { display:inline-block; min-width:4em; padding:0 10px; text-align:right; text-decoration:none; user-select:none }
+  .meta { font-size:14px; overflow-wrap:anywhere }
+  .tree { display:grid; grid-template-columns:max-content 1fr; align-items:center; margin:18px 0; padding:12px 0 }
+  .origin { color:var(--accent); font-weight:600; text-align:center }
+  .origin small { display:block; color:var(--muted); font-weight:400 }
+  .branches { margin:0 0 0 1.4em; padding:0; list-style:none; position:relative }
+  .branches:before { content:""; position:absolute; top:50%; right:100%; width:1.4em; border-top:1px solid var(--accent) }
+  .branches li { position:relative; padding:4px 0 4px 1.4em }
+  .branches li:before { content:""; position:absolute; left:0; width:1em; top:50%; border-top:1px solid var(--accent) }
+  .branches li:after { content:""; position:absolute; left:0; top:0; bottom:0; border-left:1px solid var(--accent) }
+  .branches li:first-child:after { top:50% } .branches li:last-child:after { bottom:50% }
+  .views { margin:18px 0; padding:12px 16px; min-width:0; border:1px solid var(--line); background:var(--panel); border-radius:8px }
+  .views label { display:inline-block; padding:6px 10px 6px 2px; cursor:pointer }
+  .view { display:none; padding:12px 0 0; border-top:1px solid var(--line) }
+  #choose-mermaid:checked ~ #view-mermaid, #choose-ilspy:checked ~ #view-ilspy, #choose-roslyn:checked ~ #view-roslyn { display:block }
+  .typebox { display:table; margin:12px 0; border:1px solid var(--accent); border-radius:4px; overflow:hidden }
+  .typebox strong { display:block; background:var(--wash); border-bottom:1px solid var(--accent); text-align:center }
+  .typebox strong,.typebox ul { padding:6px 12px }
+  .typebox ul { list-style:none; margin:0 }
+  @media (max-width:520px) { main { padding-top:18px } .facts { display:block } dd { margin-bottom:6px } .branches { margin-left:.6em } .branches:before { width:.6em } }
+</style>
+<main>
+  <h1>PetServices 怎样创建六个业务服务？</h1>
+  <p>对照同一份构造函数，分别查看人工绘制的创建关系、编译后的成员类型，以及 Roslyn 绑定的构造函数。</p>
+  <fieldset class="views">
+    <legend>选择视图</legend>
+    <input type="radio" name="view" id="choose-mermaid" checked><label for="choose-mermaid">Mermaid</label>
+    <input type="radio" name="view" id="choose-ilspy"><label for="choose-ilspy">ILSpy</label>
+    <input type="radio" name="view" id="choose-roslyn"><label for="choose-roslyn">Roslyn</label>
+    <section class="view" id="view-mermaid">
+      <h3>服务组装图</h3><p>$mermaid_hits / 6 条人工创建关系已核对。点击行号可查看这次生成时的源码。</p>
+      <div class="tree"><div class="origin"><code>PetServices</code><small>创建 →</small></div><ul class="branches">$authored_branches</ul></div>
+    </section>
+    <section class="view" id="view-ilspy">
+      <h3>程序集类型图</h3><p>从类型模型读取到 $member_hits / 6 个服务字段，显式创建边为 $ilspy_creates 条。</p>
+      <div class="typebox"><strong><code>PetServices</code></strong><ul>$member_rows</ul></div>
+    </section>
+    <section class="view" id="view-roslyn">
+      <h3>构造调用图</h3><p>$roslyn_hits / 6 个调用已绑定。点击服务可展开实参和源码证据。</p>
+      <nav class="tree" aria-label="构造调用"><div class="origin"><code>PetServices</code><small>构造时创建 →</small></div><ul class="branches">$branches</ul></nav>
+    </section>
+  </fieldset>
+  <h2 id="service-evidence">逐个服务对照</h2>
+  <p>基准是直接赋给六个业务服务字段的创建表达式。Roslyn 另外找到了 $other_types，并跳过委托体中的 $deferred 处创建表达式。预览模式下仓库工厂可以当场调用委托，因此运行时创建数还取决于执行路径。</p>
+  $services
+  <details><summary>原始工具页面与数据（需要同目录的输出文件）</summary>
+    <p><a href="mermaid/index.html">Mermaid 原图</a> · <a href="ilspy/index.html">ILSpy 原图</a> · <a href="roslyn/relations.json">Roslyn 全部关系</a> · <a href="ilspy/summary.json">ILSpy 类型数据</a> · <a href="mermaid/result.json">Mermaid 锚点数据</a></p>
+  </details>
+  <h2 id="source">源码快照</h2>
+  <p class="meta"><code>src/PetServices.cs</code> · SHA-256 <code>$digest</code></p>
+  <pre class="source" aria-label="带行号的源码">$source_lines</pre>
+</main>
+<script>
+  function revealService() {
+    const selected = document.getElementById(location.hash.slice(1))
+    if (selected instanceof HTMLDetailsElement) selected.open = true
+  }
+  window.addEventListener('hashchange', revealService)
+  document.querySelector('#view-roslyn .branches').addEventListener('click', event => {
+    const link = event.target.closest('a')
+    if (link) document.getElementById(link.hash.slice(1)).open = true
+  })
+  revealService()
+</script>
+</html>

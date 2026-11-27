@@ -54,10 +54,19 @@ namespace ElymsPet {
    int restart=Array.IndexOf(args,"--restart-after");
    if(restart>=0&&restart+1<args.Length){int id;if(int.TryParse(args[restart+1],out id))try{var old=System.Diagnostics.Process.GetProcessById(id);if(!old.WaitForExit(15000))return 1;}catch(ArgumentException){}}
    bool preview=Array.IndexOf(args,"--render")>=0;
+   bool startup=Array.IndexOf(args,StartupRegistration.StartupArgument)>=0;
    System.Windows.Media.RenderOptions.ProcessRenderMode=System.Windows.Interop.RenderMode.SoftwareOnly;
    bool first;
    mutex=new Mutex(true,"Local\\ElymsDesktopPet.v1",out first);
-   if(!first&&!preview) {try{EventWaitHandle.OpenExisting("Local\\ElymsDesktopPet.Recall").Set();}catch{}return 0;}
+   if(!first&&!preview) {
+    if(!startup) {
+     try {
+      using(var signal=EventWaitHandle.OpenExisting("Local\\ElymsDesktopPet.Recall")) {signal.Set();}
+     } catch(WaitHandleCannotBeOpenedException) { /* 首个实例可能尚未建立唤回事件，或已退出。 */ }
+     catch(UnauthorizedAccessException) { /* 无法唤回已有实例时仍保持单实例，不重复启动。 */ }
+    }
+    return 0;
+   }
    var app=new Application {ShutdownMode=ShutdownMode.OnMainWindowClose};
    MenuTheme.Install(app);
    app.DispatcherUnhandledException+=delegate(object sender,System.Windows.Threading.DispatcherUnhandledExceptionEventArgs e) {
@@ -98,7 +107,7 @@ namespace ElymsPet {
     var prompt=new PromptWindow("删除这个存档及其中的画像记录？\n这个操作不能撤销。","删除存档",MessageBoxButton.YesNo,MessageBoxImage.Warning);prompt.Show();prompt.UpdateLayout();DiagnosticCommands.Render(prompt,Path.Combine(folder,"confirmation.png"));prompt.Close();
     panel.Close();pet.Close();return 0;
    }
-   if(Array.IndexOf(args,"--chatbar")<0&&Array.IndexOf(args,"--sleep")<0)pet.OpenPanel();
+   if(!startup&&Array.IndexOf(args,"--chatbar")<0&&Array.IndexOf(args,"--sleep")<0)pet.OpenPanel();
    if(Array.IndexOf(args,"--chatbar")>=0)pet.OpenChatBar();
    if(Array.IndexOf(args,"--sleep")>=0&&!pet.State.Sleeping)pet.SleepToggle();
    app.Run();return 0;

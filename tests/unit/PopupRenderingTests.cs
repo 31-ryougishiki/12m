@@ -27,6 +27,86 @@ namespace ElymsPet {
    try {tip.IsOpen=true;tip.UpdateLayout();Pump();return tip;}catch{try{tip.IsOpen=false;}catch{}throw;}
   }
   static void Close(ToolTip tip){tip.IsOpen=false;Pump();}
+  static void DoubleClickDiagram(UIElement target) {
+   var input=new System.Windows.Input.MouseButtonEventArgs(System.Windows.Input.Mouse.PrimaryDevice,Environment.TickCount,System.Windows.Input.MouseButton.Left);
+   typeof(System.Windows.Input.MouseButtonEventArgs).GetProperty("ClickCount").GetSetMethod(true).Invoke(input,new object[]{2});
+   input.RoutedEvent=System.Windows.Input.Mouse.PreviewMouseDownEvent;
+   target.RaiseEvent(input);
+   Check(input.Handled,"architecture handles double-click on a module card");
+  }
+  static void CheckInlineMermaid(string root) {
+   bool runtimeAvailable=true;
+   try { Microsoft.Web.WebView2.Core.CoreWebView2Environment.GetAvailableBrowserVersionString(); }
+   catch(Microsoft.Web.WebView2.Core.WebView2RuntimeNotFoundException) { runtimeAvailable=false; }
+   var graph=new DomainGraph {Id="inline-test"};
+   var module=new RepositoryModule {Id="cache",Title="查询缓存",Summary="索引返回缓存结果"};
+   var map=new RepositoryMap();
+   map.Modules.Add(module);
+   var drawing=new ModuleDrawing(root,"test",graph,map,module);
+   var result=new ModuleDrawingResult {
+    Plan=new DrawingPlan {Kind="flowchart",Focus="如何读取缓存？",Reason="分辨输入和输出"},
+    Nodes=new[]{new DrawingNode{Id="n1",Label="索引",Ref="M"},new DrawingNode{Id="n2",Label="缓存结果",Ref="M"}},
+    Edges=new[]{new DrawingEdge{From="n1",To="n2",Label="读取",Ref="M",Basis=module.Summary}}
+   };
+   using(var view=new ModuleDrawingView(drawing,result)) {
+    var window=new Window{Content=view,Width=720,Height=460,ShowInTaskbar=false};
+    window.Show();
+    try {
+     var deadline=DateTime.UtcNow.AddSeconds(25);
+     var launch=view.Dispatcher.InvokeAsync(new Func<System.Threading.Tasks.Task<bool>>(()=>InspectInlineMermaid(view,deadline,runtimeAvailable)));
+     var check=System.Threading.Tasks.TaskExtensions.Unwrap(launch.Task);
+     while(!check.IsCompleted&&DateTime.UtcNow<deadline){Pump();System.Threading.Thread.Sleep(10);}
+     Check(check.IsCompleted && check.GetAwaiter().GetResult(),runtimeAvailable?"embedded Mermaid draws SVG in the WPF window with original evidence":"Mermaid source is readable without WebView2 Runtime");
+    } finally {window.Close();}
+   }
+  }
+  static async System.Threading.Tasks.Task<bool> InspectInlineMermaid(ModuleDrawingView view,DateTime deadline,bool runtimeAvailable) {
+   while(view.IsLoaded && DateTime.UtcNow<deadline) {
+    if(!runtimeAvailable && Visuals<TextBox>(view).Exists(t=>t.IsReadOnly && t.Text.StartsWith("flowchart TD")))return true;
+    var browser=Visuals<Microsoft.Web.WebView2.Wpf.WebView2>(view).Find(v=>v.CoreWebView2!=null);
+    if(browser!=null) {
+     var core=browser.CoreWebView2;
+     string ready=await core.ExecuteScriptAsync("!!(document.querySelector('#canvas[data-rendered=yes] svg') && document.body.textContent.includes('索引返回缓存结果'))");
+     if(ready=="true") {
+      string zoomed=await core.ExecuteScriptAsync(@"(() => {
+       const canvas=document.getElementById('canvas'), svg=canvas.querySelector('svg');
+       const before=svg.getBoundingClientRect(), x=before.left+before.width/2, y=before.top+before.height/2;
+       canvas.dispatchEvent(new WheelEvent('wheel',{ctrlKey:true,deltaY:-120,clientX:x,clientY:y,cancelable:true}));
+       const after=svg.getBoundingClientRect();
+       const enlarged=after.width>before.width && Math.abs(x-after.left-after.width/2)<1 && Math.abs(y-after.top-after.height/2)<1;
+       document.getElementById('reset-view').click();
+       return enlarged && Math.abs(svg.getBoundingClientRect().width-before.width)<1;
+      })()");
+      Check(zoomed=="true","Mermaid Ctrl-wheel anchors to the pointer and reset restores fit");
+      string beforePan=await core.ExecuteScriptAsync("document.querySelector('#canvas svg').style.transform");
+      await core.CallDevToolsProtocolMethodAsync("Input.dispatchMouseEvent","{\"type\":\"mousePressed\",\"x\":100,\"y\":100,\"button\":\"left\",\"buttons\":1,\"clickCount\":1}");
+      await core.CallDevToolsProtocolMethodAsync("Input.dispatchMouseEvent","{\"type\":\"mouseMoved\",\"x\":158,\"y\":134,\"buttons\":1}");
+      await core.CallDevToolsProtocolMethodAsync("Input.dispatchMouseEvent","{\"type\":\"mouseReleased\",\"x\":158,\"y\":134,\"button\":\"left\",\"clickCount\":1}");
+      Check(beforePan!=await core.ExecuteScriptAsync("document.querySelector('#canvas svg').style.transform"),"Mermaid pointer drag moves the diagram");
+      await core.ExecuteScriptAsync("document.getElementById('reset-view').click()");
+      bool expanded=false;
+      view.FullscreenChanged+=active=>expanded=active;
+      for(int click=1;click<=2;click++) {
+       await core.CallDevToolsProtocolMethodAsync("Input.dispatchMouseEvent","{\"type\":\"mousePressed\",\"x\":110,\"y\":110,\"button\":\"left\",\"buttons\":1,\"clickCount\":"+click+"}");
+       await core.CallDevToolsProtocolMethodAsync("Input.dispatchMouseEvent","{\"type\":\"mouseReleased\",\"x\":110,\"y\":110,\"button\":\"left\",\"clickCount\":"+click+"}");
+      }
+      var fullDeadline=DateTime.UtcNow.AddSeconds(3);
+      while(!expanded && DateTime.UtcNow<fullDeadline)await System.Threading.Tasks.Task.Delay(25);
+      Check(expanded,"Mermaid double-click enters fullscreen");
+      await core.CallDevToolsProtocolMethodAsync("Input.dispatchKeyEvent","{\"type\":\"keyDown\",\"key\":\"Escape\",\"code\":\"Escape\",\"windowsVirtualKeyCode\":27}");
+      await core.CallDevToolsProtocolMethodAsync("Input.dispatchKeyEvent","{\"type\":\"keyUp\",\"key\":\"Escape\",\"code\":\"Escape\",\"windowsVirtualKeyCode\":27}");
+      while(expanded && DateTime.UtcNow<fullDeadline)await System.Threading.Tasks.Task.Delay(25);
+      Check(!expanded,"Mermaid Escape restores inline view");
+      using(var file=File.Create("tests/popup-preview/inline-mermaid.png")) {
+       await core.CapturePreviewAsync(Microsoft.Web.WebView2.Core.CoreWebView2CapturePreviewImageFormat.Png,file);
+      }
+      return true;
+     }
+    }
+    await System.Threading.Tasks.Task.Delay(80);
+   }
+   return false;
+  }
   static void Snapshot(FrameworkElement visual,string name) {
    visual.UpdateLayout();var bitmap=new RenderTargetBitmap(Math.Max(1,(int)Math.Ceiling(visual.ActualWidth)),Math.Max(1,(int)Math.Ceiling(visual.ActualHeight)),96,96,PixelFormats.Pbgra32);bitmap.Render(visual);
    var png=new PngBitmapEncoder();png.Frames.Add(BitmapFrame.Create(bitmap));Directory.CreateDirectory("tests/popup-preview");using(var file=File.Create("tests/popup-preview/"+name+".png"))png.Save(file);
@@ -59,6 +139,9 @@ namespace ElymsPet {
     prompt.ShowActivated=false;prompt.Show();prompt.UpdateLayout();var closeButton=Visuals<Button>(prompt).Find(delegate(Button b){return (string)b.ToolTip=="关闭";});
     Check(closeButton!=null,"confirmation dialog exposes close tooltip");tip=OpenTip(closeButton.ToolTip,closeButton);Close(tip);prompt.Close();Pump();
     pet=new PetWindow(new PetState(),true);RadialMenuTests.Run(pet);panel=new ControlWindow(pet);panel.ShowActivated=false;panel.Show();
+    panel.SelectTab(PanelTab.Settings);panel.UpdateLayout();Pump();
+    var startupToggle=Visuals<CheckBox>(panel).Find(delegate(CheckBox box){return box.Name=="StartupToggle";});
+    Check(startupToggle!=null&&!startupToggle.IsEnabled,"settings exposes isolated startup control in preview");Snapshot(panel,"startup-settings");
     panel.SelectTab(PanelTab.Graph);panel.UpdateLayout();Pump();
     var zoom=panel.ReadingView;Check(!zoom.HandleWheel(120,System.Windows.Input.ModifierKeys.None)&&zoom.Factor==1,"plain wheel leaves reading scale unchanged");
     Check(zoom.HandleWheel(120,System.Windows.Input.ModifierKeys.Control)&&Math.Abs(zoom.Factor-1.1)<.001&&Math.Abs(pet.State.ReadingScale-1.1)<.001,"Ctrl wheel scales entire page and saves preference");
@@ -71,6 +154,18 @@ namespace ElymsPet {
      panel.Tabs.SelectedIndex=i;panel.UpdateLayout();Pump();CollectTips(panel,samples);pageCount++;
      foreach(var nested in Visuals<TabControl>(panel))if(nested!=panel.Tabs)for(int j=0;j<nested.Items.Count;j++){nested.SelectedIndex=j;panel.UpdateLayout();Pump();CollectTips(panel,samples);}
     }
+    panel.SelectTab(PanelTab.Settings);panel.UpdateLayout();Pump();
+    var agents=Visuals<Expander>(panel).Find(e=>(string)e.Header=="工作台连接与权限");
+    agents.IsExpanded=true;panel.UpdateLayout();Pump();
+    var choice=Visuals<ComboBox>(agents).Find(c=>c.Items.Contains("Codex · "+CodexTask.Model));
+    Check(choice!=null&&choice.SelectedIndex==0,"execution backend selector defaults to DSH");
+    choice.SelectedIndex=1;panel.UpdateLayout();Pump();
+    Check(pet.State.UseCodex&&pet.Dsh.StatusLine.Contains(CodexTask.Model),"Codex selection reaches the workbench");
+    agents.BringIntoView();Pump();Snapshot(panel,"backend-settings");
+    panel.SelectTab(PanelTab.Workbench);panel.UpdateLayout();Pump();
+    Check(Visuals<Button>(panel).Exists(b=>b.Content as string=="打开 Codex"),"workbench opens selected backend");
+    Snapshot(panel,"codex-workbench");
+    choice.SelectedIndex=0;Check(!pet.State.UseCodex,"settings can switch back to DSH");
     Check(pageCount==Enum.GetValues(typeof(PanelTab)).Length,"all registered control-panel pages instantiate with installed theme");
     bar=new ChatBarWindow(pet);bar.ShowBar();bar.UpdateLayout();CollectTips(bar,samples);ChatActivityTests.Run(pet,panel,bar,Snapshot);bar.ShowArchive();bar.UpdateLayout();Pump();CollectTips(bar,samples);
     Check(samples.Count>=15,"collect real tooltip content from panel and floating chat/archive modes");
@@ -87,6 +182,7 @@ namespace ElymsPet {
     graph=new KnowledgeGraphPanel(pet.Archive,delegate {});graph.SelectDomain("archive:"+a.Domain);host.Content=graph.Root;host.Width=900;host.Height=900;
     var deadline=DateTime.UtcNow.AddSeconds(15);while(!graph.IsLayoutReady&&DateTime.UtcNow<deadline){Pump();System.Threading.Thread.Sleep(10);}host.UpdateLayout();Pump();
     Check(graph.IsLayoutReady,"graph asynchronous layout completes with themed tooltips");
+    CheckDiagramWindows(host);
     var graphTips=new HashSet<string>();CollectTips(host,graphTips);Check(graphTips.ExistsText("图谱悬停测试依据"),"graph edge and node tooltip contents are available");
     foreach(string sample in graphTips){tip=OpenTip(sample,button);Close(tip);}Check(true,"graph node/edge tooltip popups render");
     var graphCanvas=Visuals<Canvas>(host).Find(delegate(Canvas c){return c.LayoutTransform is ScaleTransform;});
@@ -129,6 +225,8 @@ namespace ElymsPet {
     var fullWheel=new System.Windows.Input.MouseWheelEventArgs(System.Windows.Input.Mouse.PrimaryDevice,Environment.TickCount,120){RoutedEvent=UIElement.PreviewMouseWheelEvent};graphViewport.RaiseEvent(fullWheel);full.UpdateLayout();Pump();Check(fullWheel.Handled,"fullscreen graph retains wheel zoom");
     var dismiss=Visuals<Button>(full).Find(delegate(Button b){return b.ToolTip as string=="收起节点说明";});dismiss.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));Pump();Check(callout.Visibility!=Visibility.Visible,"callout can be dismissed without exiting fullscreen");
     var locate=Visuals<Button>(full).Find(delegate(Button b){return b.Content as string=="定位当前节点";});locate.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));full.UpdateLayout();Pump();Check(callout.Visibility==Visibility.Visible,"locate restores current node callout");
+    // 先为右侧拉伸留出空间，避免默认靠右停放时仅测试到屏幕边界。
+    graph.MoveDetails(-overlay.ActualWidth,-overlay.ActualHeight);full.UpdateLayout();Pump();
     double defaultWidth=callout.Width;
     graph.ResizeDetails(1,1,new Point(overlay.ActualWidth-6,overlay.ActualHeight-6));full.UpdateLayout();Pump();Check(callout.Width>defaultWidth&&Canvas.GetLeft(callout)+callout.Width<=overlay.ActualWidth&&Canvas.GetTop(callout)+callout.Height<=overlay.ActualHeight,"dragging the callout border enlarges the learning page within the viewport");
     double expandedWidth=callout.Width;
@@ -139,9 +237,24 @@ namespace ElymsPet {
     graph.EnterFullscreen();Pump();graph.SelectNode("attention");Pump();graph.ExitFullscreen();host.UpdateLayout();Pump();Check(!graph.IsFullscreen&&graph.ActiveDomain==tutorial.Id,"repeated fullscreen cycles retain active domain and allow node switching");
     var architectureFixture=RepositoryArchitectureTests.Fixture();pet.Archive.SaveDomainGraph(architectureFixture);graph.SelectDomain(architectureFixture.Id);host.UpdateLayout();Pump();
     Check(graph.ArchitectureView=="overview"&&Visuals<Button>(host).Exists(b=>b.Content as string=="展开模块 →"),"repository topic starts with module overview");
+    var cardAction=Visuals<Button>(host).Find(b=>b.Content as string=="展开模块 →");
+    DoubleClickDiagram(cardAction);Pump();
+    foreach(Window w in Application.Current.Windows)if(w.Title=="曳尔沐 · 全屏学习")full=w;
+    Check(graph.IsFullscreen && graph.ArchitectureModule=="" && full.WindowStyle==WindowStyle.None,"overview double-click expands without opening the module");
+    var overviewReader=(ReadingZoom)full.Content;
+    var fullAction=Visuals<Button>(full).Find(b=>b.Content as string=="展开模块 →");
+    Check(!overviewReader.HandleWheel(120,System.Windows.Input.ModifierKeys.Control,fullAction),"wheel on overview cards is reserved for the canvas");
+    Snapshot((FrameworkElement)full.Content,"overview-diagram-fullscreen");
+    DoubleClickDiagram(fullAction);Pump();
+    Check(!graph.IsFullscreen && Visuals<Button>(host).Exists(b=>b.Content as string=="查看关系图"),"second double-click restores the original overview and module actions");
     Snapshot(host,"architecture-overview");graph.EnterFullscreen();Pump();foreach(Window w in Application.Current.Windows)if(w.Title=="曳尔沐 · 全屏学习")full=w;full.UpdateLayout();Pump();Snapshot(full,"architecture-fullscreen");
     Check(Visuals<Button>(full).Exists(b=>b.Content as string=="请求旅程"),"fullscreen retains architecture navigation");
     graph.SelectNode("@architecture/platform");Pump();Check(Visuals<TextBlock>(full).Exists(t=>t.Text=="注册与平台适配"),"module callout explains its responsibility");
+    InspectDiagram(full,"曳尔沐 · 模块关系图",delegate(Window dialog){
+     Check(Visuals<Button>(dialog).Exists(b=>b.Content as string=="判断并生成"&&!b.IsEnabled),"preview can inspect module drawing without model calls");
+     Snapshot((FrameworkElement)dialog.Content,"module-drawing-entry");
+    },"曳尔沐 · 模块关系图");
+    CheckInlineMermaid(root);
     graph.OpenArchitectureModule("npu");full.UpdateLayout();Pump();Check(graph.ArchitectureModule=="npu"&&Visuals<Button>(full).Exists(b=>b.Content as string=="返回总览"),"module drilldown retains a route back to overview");Snapshot(full,"architecture-module");
     graph.SelectNode("worker-npu");full.UpdateLayout();Pump();Check(Visuals<TextBlock>(full).Exists(t=>new System.Windows.Documents.TextRange(t.ContentStart,t.ContentEnd).Text.Contains("本地打开")),"source nodes retain local-code navigation after drilldown");
     var architectureTabs=Visuals<TabControl>(full).Find(t=>t.Items.Count==4);architectureTabs.SelectedIndex=2;full.UpdateLayout();Pump();var architecturePractice=Visuals<Expander>(full).Find(e=>e.Header as string=="自测 · 用自己的话解释");architecturePractice.IsExpanded=true;full.UpdateLayout();Pump();var architectureDraft=Visuals<TextBox>(full).Find(t=>t.MaxLength==12000);architectureDraft.Text="切换架构视图也保留复述";
@@ -269,6 +382,57 @@ namespace ElymsPet {
      graph.ExitFullscreen();host.UpdateLayout();Pump();Check(dispatcherErrors.Count==0,"AI result navigation and fullscreen exit produce no deferred UI exceptions");
     }finally{graph.Dispose();Check(h.Service.ReadingView==null,"disposing the graph releases its live reading context");host.Close();}
    }
+  }
+  static void CheckDiagramWindows(Window host){
+   InspectDiagram(host,"模型推理图解",delegate(Window dialog){
+    WaitDiagramLayout(dialog);
+    double normalWidth=dialog.Width;
+    var expand=Visuals<Button>(dialog).Find(b=>b.Content as string=="全屏");
+    expand.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+    dialog.UpdateLayout();Pump();
+    Check(dialog.WindowStyle==WindowStyle.None && (string)expand.Content=="退出全屏","hierarchy fullscreen expands the existing diagram");
+    expand.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+    dialog.UpdateLayout();Pump();
+    Check(dialog.WindowStyle!=WindowStyle.None && Math.Abs(normalWidth-dialog.Width)<2,"hierarchy fullscreen restores window bounds");
+    Snapshot((FrameworkElement)dialog.Content,"diagram-inference-overview");
+    ClickDiagramNode(dialog,"解码块");WaitDiagramLayout(dialog);ClickDiagramNode(dialog,"因果自注意力");WaitDiagramLayout(dialog);
+    Check(Visuals<TextBlock>(dialog).Exists(t=>t.Text.Contains("可见 K")),"nested attention view preserves projected edge labels");
+    var evidence=Visuals<Expander>(dialog).Find(e=>e.Header as string=="关系依据");
+    evidence.IsExpanded=true;dialog.UpdateLayout();
+    Check(Visuals<TextBlock>(dialog).Exists(t=>t.Text.Contains("原理示意 · 数据流")),"diagram retains edge evidence");
+    Snapshot((FrameworkElement)dialog.Content,"diagram-attention");
+    ClickDiagramNode(dialog,"因果注意力权重");
+    Check(Visuals<TextBlock>(dialog).Exists(t=>t.Text.Contains("softmax")),"principle diagram shows operator calculation");
+    Snapshot((FrameworkElement)dialog.Content,"diagram-attention-principle");
+    ClickDiagramNode(dialog,"解码器模型的一轮推理");
+    Check(Visuals<TextBlock>(dialog).Exists(t=>t.Text=="本层模块与节点"),"diagram breadcrumb restores domain view");
+   });
+   InspectDiagram(host,"层级关系图",delegate(Window dialog){
+    Check(Visuals<Expander>(dialog).Exists(e=>e.Header as string=="关系依据"),"ordinary archive relationships open without a repository map");
+   });
+  }
+  static void WaitDiagramLayout(Window dialog){
+   var until=DateTime.UtcNow.AddSeconds(8);
+   while(!Visuals<System.Windows.Shapes.Polyline>(dialog).Exists(p=>p.Points.Count>1)&&DateTime.UtcNow<until){Pump();System.Threading.Thread.Sleep(10);}
+   Check(Visuals<System.Windows.Shapes.Polygon>(dialog).Count>0,"connected diagram renders directed edges");
+  }
+  static void ClickDiagramNode(Window dialog,string title){
+   var button=Visuals<Button>(dialog).Find(b=>b.Content is TextBlock&&((TextBlock)b.Content).Text==title);
+   Check(button!=null,"diagram navigation: "+title);
+   button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));dialog.UpdateLayout();
+  }
+  static void InspectDiagram(Window host,string entry,Action<Window> inspect,string title="知识图谱 · 层级图解"){
+   var button=Visuals<Button>(host).Find(b=>b.Content as string==entry);
+   Check(button!=null&&button.IsEnabled,"diagram entry: "+entry);
+   Exception failure=null;
+   host.Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle,new Action(delegate{
+    Window dialog=null;foreach(Window window in Application.Current.Windows)if(window.Title==title)dialog=window;
+    try{Check(dialog!=null,"diagram window opened");dialog.UpdateLayout();inspect(dialog);}
+    catch(Exception ex){failure=ex;}
+    finally{if(dialog!=null)dialog.Close();}
+   }));
+   button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+   if(failure!=null)throw new InvalidOperationException("Diagram interaction failed",failure);
   }
   static void ClickGraphLink(DependencyObject root,string label){
    foreach(var text in Visuals<TextBlock>(root))foreach(var inline in text.Inlines){var link=inline as System.Windows.Documents.Hyperlink;if(link!=null&&new System.Windows.Documents.TextRange(link.ContentStart,link.ContentEnd).Text==label){link.RaiseEvent(new RoutedEventArgs(System.Windows.Documents.Hyperlink.ClickEvent));return;}}

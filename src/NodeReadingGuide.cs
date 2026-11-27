@@ -49,7 +49,7 @@ namespace ElymsPet {
   public void TranslateNodeTerms(DomainGraph graph,DomainNode node,Action<GraphEditOutcome> done){
    var target=slot;var outcome=new GraphEditOutcome{SlotId=target.Id,TopicId=graph.Id};Action<string> fail=delegate(string message){outcome.Message=message;done(outcome);};
    if(!PluginAccess.Enabled(state,"graph")||busy||!HasApi()){fail("请连接 AI，并等待当前任务结束。");return;}
-   var snapshot=GraphReadingSnapshot.Create(target.Id,graph,new GraphReadingView{Mode="reference",NodeId=node.Id},"");var source=GraphEditing.Parse<DomainNode>(GraphEditing.Json(node));string expected=GraphEditing.Revision(graph);string context="当前节点代码片段（非本轮文件读取）：\n"+source.Code+"\n已有关系（图谱描述，非独立证据）：\n"+GraphEditing.Json(graph.Edges.FindAll(e=>e.From==node.Id||e.To==node.Id))+"\n已有核对状态："+source.Status;
+   var snapshot=GraphReadingSnapshot.Create(target.Id,graph,new GraphReadingView{Mode="reference",NodeId=node.Id},"",new TaskBackend(state));var source=GraphEditing.Parse<DomainNode>(GraphEditing.Json(node));string expected=GraphEditing.Revision(graph);string context="当前节点代码片段（非本轮文件读取）：\n"+source.Code+"\n已有关系（图谱描述，非独立证据）：\n"+GraphEditing.Json(graph.Edges.FindAll(e=>e.From==node.Id||e.To==node.Id))+"\n已有核对状态："+source.Status;
    var key=ApiKey.Resolve(state);string url=state.ApiBase,model=state.ApiModel;busy=true;status="曳尔沐正在翻译术语，并逐步对应源码…";Raise();
    work.Run(delegate{
     try{

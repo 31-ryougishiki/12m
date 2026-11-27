@@ -241,15 +241,18 @@ namespace ElymsPet {
    var text=new StringBuilder();
    bool pass=false;
    try {
-    var health=DshApi.Health();
+    var backend=new TaskBackend(Storage.Load());
+    text.AppendLine("backend="+backend.Name);
+    var health=backend.Health();
     text.Append(health.Ok?"PASS":"FAIL").Append("\r\n");
     text.Append("health=").Append(health.Ok?"ok":health.Error).Append("\r\n");
     text.Append("workspace=").Append(health.Workspace).Append("\r\n");
     if(health.Ok) {
-     DshJob job=DshApi.Start("这是一次连通性测试。请只回复两个字：接通。不要使用任何工具，不要修改文件，不要打开窗口。","read-only","桌宠 DSH 连通性测试");
+     DshJob job=backend.Start("这是一次连通性测试。请只回复两个字：接通。不要使用任何工具，不要修改文件，不要打开窗口。","read-only","桌宠工作台连通性测试",null);
      text.Append("job=").Append(job.Id).Append("\r\n");
      var start=DateTime.UtcNow;
-     while(job.Busy&&(DateTime.UtcNow-start).TotalSeconds<180) {Thread.Sleep(2000);job=DshApi.Poll(job.Id);}
+     while(job.Busy&&(DateTime.UtcNow-start).TotalSeconds<180) {Thread.Sleep(2000);job=backend.Poll(job.Id);}
+     if(job.Busy)backend.Cancel(job.Id);
      text.Append("status=").Append(job.Status).Append("\r\n");
      text.Append("session=").Append(job.SessionId).Append("\r\n");
      text.Append("tools=").Append(job.Tools).Append("\r\n");

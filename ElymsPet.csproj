@@ -28,6 +28,9 @@
     <Reference Include="QRCoder"><HintPath>vendor\qrcoder\QRCoder.dll</HintPath><Private>true</Private></Reference>
     <Reference Include="Microsoft.Msagl"><HintPath>vendor\msagl\Microsoft.Msagl.dll</HintPath><Private>true</Private></Reference>
     <Content Include="vendor\msagl\LICENSE.txt"><Link>MSAGL-LICENSE.txt</Link><CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory></Content>
+    <EmbeddedResource Include="vendor\mermaid\mermaid-11.4.0.min.js"><LogicalName>mermaid-11.4.0.min.js</LogicalName></EmbeddedResource>
+    <EmbeddedResource Include="vendor\mermaid\Mermaid-LICENSE.txt"><LogicalName>Mermaid-LICENSE.txt</LogicalName></EmbeddedResource>
+    <EmbeddedResource Include="assets\mermaid\viewport.js"><LogicalName>mermaid-viewport.js</LogicalName></EmbeddedResource>
     <Compile Include="src\**\*.cs" />
     <Content Include="vendor\pixel-font\*"><Link>fonts\%(Filename)%(Extension)</Link><CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory></Content>
     <EmbeddedResource Include="assets\sprites.png"><LogicalName>sprites.png</LogicalName></EmbeddedResource>

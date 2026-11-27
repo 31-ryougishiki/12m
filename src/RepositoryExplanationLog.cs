@@ -8,6 +8,7 @@ namespace ElymsPet {
   [DataMember] public string RequestId=Guid.NewGuid().ToString("N"),StartedAt=DateTimeOffset.Now.ToString("o"),CompletedAt;
   [DataMember] public string SlotId,TopicId,NodeId,NodeTitle,Focus,Model,Prompt,Output,DisplayText,Error,FinishReason;
   [DataMember] public bool Ok,Truncated,ResponseClipped;
+  [DataMember(EmitDefaultValue=false)] public string SourceBackend,SourceModel,SourceJobId;
   [DataMember] public string SourceRevision,PromptRevision;
   [DataMember] public string ResumeFromRequestId;
   [DataMember] public double Seconds;

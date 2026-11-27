@@ -41,9 +41,10 @@ namespace ElymsPet {
   }
   static DependencyObject Parent(DependencyObject value){var content=value as FrameworkContentElement;return content!=null?content.Parent:value is Visual?VisualTreeHelper.GetParent(value):LogicalTreeHelper.GetParent(value);}
   static T Ancestor<T>(DependencyObject value)where T:DependencyObject{for(var p=value;p!=null;p=Parent(p))if(p is T)return (T)p;return null;}
-  public static void Enable(UIElement root){
+  public static void Enable(UIElement root,Func<DependencyObject,bool> canvasGesture=null){
    GraphCopyText pending=null,previous=null;Point down=new Point();bool dragging=false,interactive=false;
    root.PreviewMouseLeftButtonDown+=delegate(object s,MouseButtonEventArgs e){
+    if(canvasGesture!=null&&canvasGesture(e.OriginalSource as DependencyObject)){pending=null;dragging=false;return;}
     pending=Ancestor<GraphCopyText>(e.OriginalSource as DependencyObject);dragging=false;if(previous!=null&&previous!=pending)previous.ClearSelection();previous=pending;if(pending==null)return;
     down=e.GetPosition(root);interactive=Ancestor<ButtonBase>(pending)!=null||Ancestor<Hyperlink>(e.OriginalSource as DependencyObject)!=null;
     if(!interactive){pending.Begin(e.GetPosition(pending));e.Handled=true;}

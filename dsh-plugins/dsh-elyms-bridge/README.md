@@ -20,10 +20,10 @@
 推荐直接运行项目根的 `install-dsh-plugins.ps1`，它会同时挂载 `dsh-elyms-pet` 与本插件。手工安装：
 
 ```powershell
-# 1. 目录 junction
+# 1. 在本插件目录执行，建立目录 junction
 New-Item -ItemType Junction `
   -Path "$env:USERPROFILE\.dsh\profiles\web\node_modules\dsh-elyms-bridge" `
-  -Target "D:\code\12m\dsh-bridge-plugin"
+  -Target (Get-Location).Path
 
 # 2. 在 ~/.dsh/profiles/web/cordis.patch.yml 末尾加入
 # - insert:

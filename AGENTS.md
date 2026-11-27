@@ -22,7 +22,7 @@
 
 - 主程序：Windows、.NET Framework 4.8、C# 5、WPF。`build.ps1` 使用系统 Framework `csc.exe`；不能假定存在现代 .NET SDK。
 - C# 禁用超出 C# 5 的写法，包括字符串插值、`?.`、`nameof`、表达式体成员、模式匹配、元组语法、`record`、可空引用类型、文件范围命名空间和 `using var`。资源释放使用 `using (...) { ... }`。
-- `src/` 是宿主与业务代码，`plugins/<id>/` 是可选功能程序集；`dsh-plugin/`、`dsh-bridge-plugin/` 是原生 JavaScript ES modules。Python 和 Node.js 不是桌宠本体的运行依赖。
+- `src/` 是宿主与业务代码，`plugins/<id>/` 是可选功能程序集；`dsh-plugins/<包名>/` 是 DSH 加载的独立 JavaScript ES module 包，目录名与 `package.json` 的 `name` 一致。Python 和 Node.js 不是桌宠本体的运行依赖。
 - 修改源码目录；不要通过手改 `dist/` 的复制文件或二进制实现功能。构建、测试和临时输出优先放入被忽略的 `artifacts/`。不随手改动 `vendor/`、历史截图、研究资料或已有发布包。
 - 一个变更解决一个清晰问题。只整理与本次修改相关的代码；大规模重命名、格式化、框架迁移和依赖升级独立处理。不要为单一需求预先引入通用框架。
 - 版本号以 `src/AppVersion.cs` 为准；插件 package 版本和桥接协议版本独立管理。
@@ -90,10 +90,11 @@
 | 改动 | 验证 |
 | --- | --- |
 | C# 业务、宿主、官方插件或跨模块行为 | `./test.ps1`：构建到隔离目录，运行离线 C# 和 Node 桥接测试 |
-| 仅 JavaScript 桥接 | `node --test ./dsh-bridge-plugin/test/bridge.test.js`；跨 C# 协议变更仍运行完整测试 |
+| 仅 JavaScript 桥接 | `node --test ./dsh-plugins/dsh-elyms-bridge/test/bridge.test.js`；跨 C# 协议变更仍运行完整测试 |
 | WPF 布局、窗口或渲染 | `./test.ps1 -Render`，并查看本次输出图片；渲染成功不等于交互验证通过 |
-| 仅启动插件 JavaScript | `node --check ./dsh-plugin/lib/index.js`，再验证受影响的启动路径；语法检查不代表集成测试 |
+| 仅启动插件 JavaScript | `node --check ./dsh-plugins/dsh-elyms-pet/lib/index.js`，再验证受影响的启动路径；语法检查不代表集成测试 |
 | 构建脚本与输出路径 | `powershell -NoProfile -ExecutionPolicy Bypass -File ./tests/scripts/BuildScript.Tests.ps1`，验证 Windows PowerShell 5.1；该回归也由 `./test.ps1` 调用 |
+| DSH 插件安装与源码目录迁移 | `powershell -NoProfile -ExecutionPolicy Bypass -File ./tests/scripts/DshInstall.Tests.ps1`，使用临时 profile 验证旧联接迁移和便携布局；也由 `./test.ps1` 调用 |
 | 仅文档 | 核对路径、命令、链接和差异；无需为此构建或调用线上服务 |
 | 发布相关且任务要求打包 | `./package.ps1`，从源码构建与检查产物 |
 

@@ -12,7 +12,7 @@ Windows 同人桌宠，采用当前银白发副官造型，提供九种 Q 版姿
 
 便携包解压后双击 `ElymsPet.exe`；源码仓库先运行 `./build.ps1` 再启动 `dist/ElymsPet.exe`。运行需要 Windows 10/11 + .NET Framework 4.8，不需要 Python 或 Node.js。Node.js 只用于开发时运行桥接测试。
 
-便携包由 `./package.ps1` 生成在 `artifacts/releases/`，文件名包含当前版本，解压后启动 `ElymsPet.exe`。随附的 `.config` 文件保留在 EXE 旁边。开机自动启动默认关闭，可在「设置 → 开机启动」开启。便携包还带有可选的 `dsh-plugin/`、`dsh-bridge-plugin/` 与 `install-dsh-plugins.ps1`；只使用桌宠本体时不需要安装。
+便携包由 `./package.ps1` 生成在 `artifacts/releases/`，文件名包含当前版本，解压后启动 `ElymsPet.exe`。随附的 `.config` 文件保留在 EXE 旁边。开机自动启动默认关闭，可在「设置 → 开机启动」开启。DSH 插件的源码与安装方式见[插件索引](https://github.com/31-ryougishiki/12m/tree/main/dsh-plugins)。便携包还带有可选的 `dsh-plugin/`、`dsh-bridge-plugin/` 与 `install-dsh-plugins.ps1`；只使用桌宠本体时不需要安装。
 
 **API Key 不随 EXE 或 ZIP 分发。** 当前电脑的密钥保存在本机 `%LOCALAPPDATA%/ElymsDesktopPet/settings.json`，源码与安装包里都没有明文密钥。换电脑后打开「设置 → AI 对话」，粘贴自己的 DeepSeek API Key，点击「保存 AI 设置」即可。没有密钥时，日常互动、专注、便签仍可使用，聊天会改用离线对白；存档单元可以查看和管理已有画像，但不会用本地题库出题，需要接通 API 才能继续访谈。
 
@@ -277,7 +277,7 @@ DSH 工作台不通时：
 - 运行 `.\dist\ElymsPet.exe --dsh-test`，结果在 `tests/dsh-test.txt`；能看到“接通”就说明 C# 客户端、桥接和 DSH 会话链路都正常。
 - 如果任务创建成功但 DSH 读不到文件，检查权限：默认 `workspace-write` 在部分 DSH 工具组合里不能启动受限 bash；需要实际执行命令时，在设置或工作台勾选“允许完整访问”，并注意风险。
 - DSH 关闭、重启或插件重载会丢失进行中的桥接任务状态；等 DSH 重新就绪后再提交。
-- 安装/修复插件：以管理员或当前用户运行 `./install-dsh-plugins.ps1`，它会创建两个 junction 并补齐 profile patch；DSH 开着时约 3—5 秒热加载。
+- 安装/修复插件：以管理员或当前用户运行 `./install-dsh-plugins.ps1`，它会创建两个 junction 并补齐 profile patch。旧源码安装更新后重跑同一脚本，即可将指向本仓库旧目录的 junction 切换到新目录，保留原有配置。独立安装的 SSH 插件按其 README 重新链接。
 
 联网不通时：
 

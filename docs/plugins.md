@@ -1,5 +1,7 @@
 ﻿# 官方插件（第一版）
 
+本页说明桌宠加载的 C# 功能插件。DSH 宿主加载的 JavaScript 插件见[仓库插件索引](https://github.com/31-ryougishiki/12m/tree/main/dsh-plugins)。
+
 ## 规划与边界
 
 核心保留桌宠、陪伴对话、圆盘、专注、便签、记忆、联网和设置。首批可选插件是存档单元、知识图谱、B站、DSH、云同步。

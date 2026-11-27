@@ -1,6 +1,6 @@
 # dsh-elyms-pet
 
-把 [曳尔沐桌面桌宠](../dist/ElymsPet.exe) 接成 DSH 的 host 插件：DSH 启动 `web` profile 时自动启动桌宠；如果桌宠已经在运行但被隐藏或开启了鼠标穿透，再启动一次会触发桌宠自己的单实例「召回」，把它重新显示到桌面并恢复操作。
+把 曳尔沐桌面桌宠 接成 DSH 的 host 插件：DSH 启动 `web` profile 时自动启动桌宠；如果桌宠已经在运行但被隐藏或开启了鼠标穿透，再启动一次会触发桌宠自己的单实例「召回」，把它重新显示到桌面并恢复操作。
 
 这是 **DSH 宿主侧插件 + Windows 桌面进程**，不是 `@linxin666/dsh-pet` 那种网页内嵌宠物。两者可以同时存在：网页宠物在 DSH 页面里，曳尔沐在 Windows 桌面上。
 
@@ -27,7 +27,8 @@
 
 ```powershell
 # 1. 让 profile 能解析这个包（目录 junction，不需要管理员权限）
-cmd /c mklink /J "$env:USERPROFILE\.dsh\profiles\web\node_modules\dsh-elyms-pet" "D:\code\12m\dsh-plugin"
+# 在本插件目录执行
+New-Item -ItemType Junction -Path "$env:USERPROFILE\.dsh\profiles\web\node_modules\dsh-elyms-pet" -Target (Get-Location).Path
 
 # 2. 在 ~/.dsh/profiles/web/cordis.patch.yml 末尾追加
 # - insert:
@@ -52,7 +53,7 @@ cmd /c mklink /J "$env:USERPROFILE\.dsh\profiles\web\node_modules\dsh-elyms-pet"
 | `startDelayMs` | `1200` | 启动延迟，0—60000 ms。 |
 | `leaveRunning` | `true` | 插件卸载时是否保留桌宠。默认保留；设为 `false` 时插件 dispose 会结束它。 |
 
-默认查找顺序：`config.exePath` → 环境变量 `ELYMS_PET_EXE` → 插件包上一级的 `dist/ElymsPet.exe`。
+默认查找顺序：`config.exePath` → 环境变量 `ELYMS_PET_EXE` → 插件目录上一级、上两级目录中的 `dist/ElymsPet.exe`。源码布局命中仓库根的 `dist/`，便携安装器会显式填写包内 EXE 的路径。
 
 ## 验证
 

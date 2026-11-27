@@ -12,11 +12,16 @@ foreach ($name in @('README.md','CHANGELOG.md','THIRD_PARTY_NOTICES.md','install
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot $name) -Destination $stage
 }
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'README.md') -Destination (Join-Path $stage '使用说明.md')
-foreach ($plugin in @('dsh-plugin','dsh-bridge-plugin')) {
-    $target = Join-Path $stage $plugin
+# 保留便携包目录名，源码目录按 DSH 包名组织。
+$bundledPlugins = [ordered]@{
+    'dsh-elyms-pet' = 'dsh-plugin'
+    'dsh-elyms-bridge' = 'dsh-bridge-plugin'
+}
+foreach ($plugin in $bundledPlugins.Keys) {
+    $target = Join-Path $stage $bundledPlugins[$plugin]
     New-Item -ItemType Directory -Path $target | Out-Null
     foreach ($name in @('lib','package.json','cordis.patch.yml','README.md')) {
-        Copy-Item -LiteralPath (Join-Path $PSScriptRoot "$plugin/$name") -Destination $target -Recurse
+        Copy-Item -LiteralPath (Join-Path $PSScriptRoot "dsh-plugins/$plugin/$name") -Destination $target -Recurse
     }
 }
 $research = Join-Path $stage 'research'

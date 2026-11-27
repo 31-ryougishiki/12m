@@ -4,18 +4,25 @@
 #
 # 只做文件与目录 junction 操作，不启动桌宠、不开关 DSH。
 # DSH 正在运行时，cordis.patch.yml 的改动会由 HMR 热加载；未运行时下次启动生效。
+param()
 $ErrorActionPreference = 'Stop'
-$scriptRoot = $PSScriptRoot
-$projectRoot = $scriptRoot
-if (!(Test-Path -LiteralPath (Join-Path $scriptRoot 'src')) -and (Test-Path -LiteralPath (Join-Path (Split-Path $scriptRoot -Parent) 'src'))) {
-  $projectRoot = Split-Path $scriptRoot -Parent
+$projectRoot = $PSScriptRoot
+$parent = Split-Path -Parent $PSScriptRoot
+$sourceRoot = Test-Path -LiteralPath (Join-Path $PSScriptRoot 'src') -PathType Container
+if (!$sourceRoot -and $parent -and (Test-Path -LiteralPath (Join-Path $parent 'src') -PathType Container)) {
+  $projectRoot = $parent
 }
-$petPlugin = Join-Path $scriptRoot 'dsh-plugin'
-if (!(Test-Path -LiteralPath $petPlugin)) { $petPlugin = Join-Path $projectRoot 'dsh-plugin' }
-$bridgePlugin = Join-Path $scriptRoot 'dsh-bridge-plugin'
-if (!(Test-Path -LiteralPath $bridgePlugin)) { $bridgePlugin = Join-Path $projectRoot 'dsh-bridge-plugin' }
-$exe = Join-Path $projectRoot 'dist\ElymsPet.exe'
-if (!(Test-Path -LiteralPath $exe)) { $exe = Join-Path $scriptRoot 'ElymsPet.exe' }
+$portableExe = Join-Path $PSScriptRoot 'ElymsPet.exe'
+$portable = !$sourceRoot -and (Test-Path -LiteralPath $portableExe -PathType Leaf)
+if ($portable) {
+  $petPlugin = Join-Path $PSScriptRoot 'dsh-plugin'
+  $bridgePlugin = Join-Path $PSScriptRoot 'dsh-bridge-plugin'
+  $exe = $portableExe
+} else {
+  $petPlugin = Join-Path $projectRoot 'dsh-plugins/dsh-elyms-pet'
+  $bridgePlugin = Join-Path $projectRoot 'dsh-plugins/dsh-elyms-bridge'
+  $exe = Join-Path $projectRoot 'dist/ElymsPet.exe'
+}
 $workspace = $projectRoot
 $profileDir = Join-Path $env:USERPROFILE '.dsh\profiles\web'
 $modules = Join-Path $profileDir 'node_modules'
@@ -24,28 +31,45 @@ $patch = Join-Path $profileDir 'cordis.patch.yml'
 if (!(Test-Path -LiteralPath $profileDir)) { throw "没有找到 web profile：$profileDir" }
 if (!(Test-Path -LiteralPath $modules)) { throw "没有找到 profile 的 node_modules：$modules" }
 if (!(Test-Path -LiteralPath $patch)) { throw "没有找到 profile patch：$patch" }
-if (!(Test-Path -LiteralPath $petPlugin)) { throw "没有找到 dsh-plugin：$petPlugin" }
-if (!(Test-Path -LiteralPath $bridgePlugin)) { throw "没有找到 dsh-bridge-plugin：$bridgePlugin" }
+if (!(Test-Path -LiteralPath $petPlugin)) { throw "没有找到启动插件：$petPlugin" }
+if (!(Test-Path -LiteralPath $bridgePlugin)) { throw "没有找到桥接插件：$bridgePlugin" }
 if (!(Test-Path -LiteralPath $exe)) { throw "没有找到 ElymsPet.exe：$exe" }
 
-function Ensure-Link([string]$name, [string]$target) {
-  $link = Join-Path $modules $name
-  if (Test-Path -LiteralPath $link) {
-    $item = Get-Item -LiteralPath $link
-    $actual = @($item.Target) -join ';'
-    if ($actual -eq $target -or $actual -eq (Resolve-Path -LiteralPath $target).Path) {
-      Write-Output "已存在：$name"
-      return
-    }
-    Write-Warning "已存在但指向其它目录，未改动：$link -> $actual（期望 $target）"
+function Install-PluginLink([string]$Name, [string]$Target, [string]$OldSourceDirectory) {
+  $link = Join-Path $modules $Name
+  # 通过父目录读取联接本身，即使更新源码后它的目标已消失。
+  $item = Get-ChildItem -LiteralPath $modules -Filter $Name -Force
+  if (!$item) {
+    New-Item -ItemType Junction -Path $link -Target $Target | Out-Null
+    Write-Output "已创建：$Name -> $Target"
     return
   }
-  New-Item -ItemType Junction -Path $link -Target $target | Out-Null
-  Write-Output "已创建：$name -> $target"
+  $actual = @($item.Target) -join ';'
+  if ($actual -eq $Target) {
+    Write-Output "已存在：$Name"
+    return
+  }
+  $legacy = Join-Path $projectRoot $OldSourceDirectory
+  if ($portable -or $item.LinkType -ne 'Junction' -or $actual -ne $legacy) {
+    Write-Warning "已有自定义安装，保留原路径：$link（期望 $Target）"
+    return
+  }
+
+  # 只移动联接本身。创建新联接失败时，恢复原入口以便重试。
+  $backupLink = $link + '.migrate-' + [guid]::NewGuid().ToString('N')
+  [System.IO.Directory]::Move($link, $backupLink)
+  try {
+    New-Item -ItemType Junction -Path $link -Target $Target | Out-Null
+  } catch {
+    [System.IO.Directory]::Move($backupLink, $link)
+    throw
+  }
+  [System.IO.Directory]::Delete($backupLink)
+  Write-Output "已迁移：$Name -> $Target"
 }
 
-Ensure-Link 'dsh-elyms-pet' $petPlugin
-Ensure-Link 'dsh-elyms-bridge' $bridgePlugin
+Install-PluginLink 'dsh-elyms-pet' $petPlugin 'dsh-plugin'
+Install-PluginLink 'dsh-elyms-bridge' $bridgePlugin 'dsh-bridge-plugin'
 
 $text = [System.IO.File]::ReadAllText($patch, [System.Text.Encoding]::UTF8)
 $changed = $false
@@ -106,4 +130,4 @@ if ($changed) {
 Write-Output ''
 Write-Output '检查：'
 Write-Output '  dsh --profile web --dump-config | Select-String "elyms-pet|elyms-bridge"'
-Write-Output '  .\dist\ElymsPet.exe --dsh-test'
+Write-Output ('  & "' + $exe + '" --dsh-test')

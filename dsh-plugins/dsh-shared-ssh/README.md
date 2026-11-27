@@ -20,6 +20,10 @@ npx @deepseek-ai/dsh@0.2.1-rc.2 plugin --profile web add "link:$pluginDir"
 
 在 dsh 数据目录的 `profiles/web/package.json` 中确认 `dsh.profile.bundles` 包含 `dsh-shared-ssh`（缺少时追加到现有列表末尾）。重新启动 Web profile 后，在活动对话中打开「SSH 终端」。
 
+## 从仓库旧目录升级
+
+原来从仓库根目录的 `dsh-shared-ssh/` 安装过的用户，更新源码后进入 `dsh-plugins/dsh-shared-ssh/`，重新执行上面的构建和 `plugin --profile web add "link:$pluginDir"` 命令，再重启 Web profile。DSH 会更新同名包的依赖路径和目录联接。已有的 bundle 条目只需保留一份，服务器记录和主机指纹沿用原 profile 的存储。
+
 ## 使用
 
 1. 运行本目录的 `start.ps1`，打开一个有效工作区的对话，点击右下角「SSH 终端」。

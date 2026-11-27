@@ -28,8 +28,8 @@ v1.4 之前，桌宠只有 DeepSeek 对话；她能“说”，但不能实际�
 
 | 插件 | 作用 |
 | --- | --- |
-| `dsh-elyms-pet`（`dsh-plugin/`） | DSH web profile 启动时拉起/召回 `dist/ElymsPet.exe`；不参与工作台任务 |
-| `dsh-elyms-bridge`（`dsh-bridge-plugin/`） | 提供工作台 loopback API，创建真实 DSH 会话并返回结果 |
+| `dsh-elyms-pet`（`dsh-plugins/dsh-elyms-pet/`） | DSH web profile 启动时拉起/召回 `dist/ElymsPet.exe`；不参与工作台任务 |
+| `dsh-elyms-bridge`（`dsh-plugins/dsh-elyms-bridge/`） | 提供工作台 loopback API，创建真实 DSH 会话并返回结果 |
 
 两者都通过 `~/.dsh/profiles/web/node_modules` 的 junction + `~/.dsh/profiles/web/cordis.patch.yml` 的 insert 挂载；`install-dsh-plugins.ps1` 负责补齐。DSH 开着时 HMR 会热加载；关闭时下次启动生效。
 
@@ -168,8 +168,8 @@ v1.4 之前，桌宠只有 DeepSeek 对话；她能“说”，但不能实际�
 
 ## 10. 文件
 
-- `dsh-bridge-plugin/`：host 插件、README、bundle patch。
-- `dsh-plugin/`：桌宠自动拉起插件。
+- `dsh-plugins/dsh-elyms-bridge/`：host 插件、README、bundle patch。
+- `dsh-plugins/dsh-elyms-pet/`：桌宠自动拉起插件。
 - `install-dsh-plugins.ps1`：安装/修复脚本。
 - `src/Dsh.cs`、`src/DshPanel.cs`：客户端与工作台 UI。
 - `tests/dsh-test.txt`、`tests/chat-test.txt`：实测输出。

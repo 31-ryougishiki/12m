@@ -65,7 +65,7 @@ ControlWindow → CompanionStatusViewModel
 
 `ElymsPet.csproj` 与 `tests/ElymsPet.Tests.csproj` 可由安装 .NET Framework 4.8 Developer Pack 的 Visual Studio/MSBuild 打开和编译。当前机器没有 .NET SDK/Developer Pack，本次实际使用已安装的 Framework 编译器验证；项目文件和脚本都自动包含各自目录下的 C# 文件，不再手工登记新增源码。
 
-测试源码位于 `tests/unit/`，原 101 项检查已从生产入口移到独立测试程序；另有 64 项回归覆盖聊天复制入口、人设资源与入口、联网回包上下文、响应元数据/截断、标记容错、合并落盘、写入开关、当轮上下文、证据尾部、任务异常/取消/关闭、自主规划迟到与顺延、AI 开关门控、预览隔离、事件释放、并发 JSON 写入与备份恢复。桥接测试位于 `dsh-bridge-plugin/test/`，使用 Node 内建测试工具和假 DSH 主机，包含同时提交两个未完成 body 的 HTTP 请求。
+测试源码位于 `tests/unit/`，原 101 项检查已从生产入口移到独立测试程序；另有 64 项回归覆盖聊天复制入口、人设资源与入口、联网回包上下文、响应元数据/截断、标记容错、合并落盘、写入开关、当轮上下文、证据尾部、任务异常/取消/关闭、自主规划迟到与顺延、AI 开关门控、预览隔离、事件释放、并发 JSON 写入与备份恢复。桥接测试位于 `dsh-plugins/dsh-elyms-bridge/test/`，使用 Node 内建测试工具和假 DSH 主机，包含同时提交两个未完成 body 的 HTTP 请求。
 
 测试与渲染输出写入被忽略的 `artifacts/`；仓库原有截图、验收记录和历史便携包保留。在线诊断命令仍在 `DiagnosticCommands.cs`，不会被 `test.ps1` 调用。离线检查不能证明真实 AI、B站登录/评论和实际 DSH 主机当前可用。
 
